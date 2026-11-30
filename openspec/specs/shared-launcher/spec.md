@@ -33,15 +33,18 @@ Defines how Pi's launcher is built from the shared Bash core of the `sandbox-con
 - **THEN** after the common variables it lists `PI_CONTAINER_YOLO`, `PI_CONTAINER_GITCONFIG`, `PI_NPM_CACHE_SIZE` and each profile's credential with its forwarding rule, and states that the container is the only boundary around Pi's tools
 
 ### Requirement: Pi session settings from the agent part
-The agent part SHALL make every build receive `PI_VERSION` from the first line of the installed `.version`; a launch SHALL stop before any image operation when `.version` is missing or empty. Offline and provider sessions SHALL receive `PI_OFFLINE=1`, `PI_SKIP_VERSION_CHECK=1` and `PI_TELEMETRY=0` after toolchain and forwarded variables.
+
+The agent part SHALL make every build receive `PI_VERSION` from the first line of the installed `.version`; a launch SHALL stop before any image operation when `.version` is missing or empty. Offline, mirror and provider sessions SHALL receive `PI_OFFLINE=1`, `PI_SKIP_VERSION_CHECK=1` and `PI_TELEMETRY=0` after toolchain and forwarded variables.
 
 #### Scenario: Version from the installation
+
 - **WHEN** a launch builds the image and `.version` holds `0.80.8`
 - **THEN** the build receives `--build-arg PI_VERSION=0.80.8`, and `.version` is one of the hashed build inputs
 
 #### Scenario: Restricted settings win
-- **WHEN** a toolchain sets `PI_TELEMETRY=1` or `PI_CONTAINER_ENV_VARS` lists `PI_OFFLINE` in an offline or provider session
-- **THEN** the session has `PI_TELEMETRY=0` and `PI_OFFLINE=1`
+
+- **WHEN** a toolchain sets `PI_TELEMETRY=1` or `PI_CONTAINER_ENV_VARS` lists `PI_OFFLINE` in an offline, mirror or provider session
+- **THEN** the session has `PI_TELEMETRY=0`, `PI_OFFLINE=1` and `PI_SKIP_VERSION_CHECK=1`
 - **AND** the forwarding list skips `PI_OFFLINE` with a notice
 
 ### Requirement: Pi npm cache from the agent part
@@ -62,7 +65,7 @@ Every session SHALL have a `noexec` tmpfs at `/pi-home/.npm` of `PI_NPM_CACHE_SI
 
 ### Requirement: Pi launcher tests cover only Pi's part
 
-Pi's launcher behavior (including leftover delegation refusal, session container engine wiring, and budgets) SHALL be tested by the shared `tests/test_launcher.py` and `tests/fake_podman.py`, copied unchanged from `sandbox-ref-36`. `tests/test_wrapper.py` SHALL test only Pi's hooks, agent data, credential rules per policy profile, and shipped policy inventories. A Pi launcher case that the shared tests do not cover SHALL be added to the reference first, not kept as a wrapper copy.
+Pi's launcher behavior (including leftover delegation refusal, session container engine wiring, and budgets) SHALL be tested by the shared `tests/test_launcher.py` and `tests/fake_podman.py`, copied unchanged from `sandbox-ref-37`. `tests/test_wrapper.py` SHALL test only Pi's hooks, agent data, credential rules per policy profile, and shipped policy inventories. A Pi launcher case that the shared tests do not cover SHALL be added to the reference first, not kept as a wrapper copy.
 
 #### Scenario: Wrapper runtime tests
 

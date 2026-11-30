@@ -90,7 +90,9 @@ class SetupRuntime(unittest.TestCase):
         answers = [('Protected native installation directory', str(self.root)), ('Network mode', mode)]
         if mode == 'provider':
             answers += [('Acknowledge that allowed provider hosts', 'yes')]
-        if mode != 'offline':
+        if mode == 'mirror':
+            answers += [('Acknowledge that approved mirror upstreams', 'yes')]
+        if mode in ('provider', 'unrestricted'):
             answers += [('Authentication method', method)]
         answers += [('State mode', 'isolated'), ('Private isolated state directory', str(self.base / 'state')),
                     ('Enable Pi permission bypass', 'no'),
@@ -104,7 +106,7 @@ class SetupRuntime(unittest.TestCase):
             answers += [('CA bundle file', str(bundle))]
         answers += [('Managed launch command path', str(self.command)),
                     ('Podman launch endpoint', self.env['CONTAINER_HOST'])]
-        if mode == 'provider':
+        if mode in ('mirror', 'provider'):
             answers += [('Private native egress runtime directory', str(self.base / 'egress'))]
         answers += [('Refresh prepared images', 'no'), ('Apply this installation', 'yes')]
         return answers
@@ -149,7 +151,7 @@ class SetupRuntime(unittest.TestCase):
                                 stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn(VERSION, result.stdout)
-        self.assertIn('enforced revision=abi3-seccomp-mux-v1', result.stderr)
+        self.assertIn('enforced revision=abi3-seccomp-mux-v2', result.stderr)
         self.assertRegex(result.stderr, r'(INFO\[\d+\] Should restart: false|level=info msg="Should restart: false")')
         self.assertNotRegex(result.stderr, r'ERRO\[\d+\] Should restart: false')
         self.assertNotIn('level=error msg="Should restart: false"', result.stderr)
@@ -158,7 +160,10 @@ class SetupRuntime(unittest.TestCase):
         old_source = self.base / 'old-proxy-source'
         shutil.copytree(release, old_source)
         proxy_source = old_source / 'network/proxy.py'
-        proxy_source.write_text(proxy_source.read_text().replace("' mux=1 tls=' + ENFORCEMENT", "' mux=1'"))
+        source = proxy_source.read_text()
+        changed = source.replace(' tls={ENFORCEMENT}', '')
+        self.assertNotEqual(changed, source, 'stale-proxy fixture must remove the TLS binding marker')
+        proxy_source.write_text(changed)
         current_proxy = self.proxy_selection.read_text()
         self.proxy_selection.write_text(self.build_proxy(old_source / 'network'))
         old_candidates = set(self.root.joinpath('releases').iterdir())
@@ -261,6 +266,27 @@ class SetupRuntime(unittest.TestCase):
         self.assertIn(VERSION, result.stdout)
         self.assertNotIn('is stale', result.stderr)
         self.assertNotIn('PI_CONTAINER_YOLO', result.stderr)
+
+    def test_mirror_setup_and_new_terminal_launch(self):
+        code, output = self.setup_run('mirror')
+        self.assertEqual(code, 0, output)
+        self.assertIn('Acknowledge that approved mirror upstreams', output)
+        self.assertIn('Sandbox: ready', output)
+        self.assertIn('Authentication: not applicable', output)
+        self.assertNotIn('Authentication method', output)
+        release = (self.root / 'current').resolve()
+        saved = json.loads((release / 'setup.json').read_text())
+        self.tags.add(saved['image'])
+        self.assertEqual(saved['network'], 'mirror')
+        self.assertEqual(saved['auth'], 'none')
+        self.assertEqual(saved['runtime_dir'], str(self.base / 'egress'))
+        self.assertRegex(saved['proxy_image'], r'^(?:sha256:)?[0-9a-f]{64}$')
+        result = subprocess.run([str(self.command), '--version'], cwd=self.workspace,
+                                env={'PATH': self.env['PATH'], 'HOME': self.env['HOME']},
+                                stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(VERSION, result.stdout)
+        self.assertIn('network mode=mirror', result.stderr)
 
     def test_provider_gemini_transcript(self):
         # Operator-style provider run with the gemini method and no key set.

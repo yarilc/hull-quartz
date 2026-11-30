@@ -12,6 +12,10 @@ for the wrapper script (distinct from the Pi Coding Agent version in `.version`)
 
 ### Added
 
+- Adopt `sandbox-ref-37` and add read-only dependency mirrors in mirror and
+  provider sessions. Manage approved profiles with `--container-mirror` on
+  Linux and Windows. Refresh prepared images and qualification for existing
+  restricted installations through guided setup.
 - Guided setup: `--container-setup` (interactive, used alone) prepares a
   protected installation, images and guard under reviewed maintenance consent,
   qualification and a managed launcher at `~/.local/bin/pi-container`. Setup

@@ -86,6 +86,6 @@ RUN npm install --global --omit=dev \
 
 # Agent-side relay for restricted sessions; the guard is mounted from the
 # protected installation at launch, never baked into this image.
-COPY network/relay.py network/mux.py /opt/sandbox-egress/
+COPY network/relay.py network/mux.py network/revisions.py /opt/sandbox-egress/
 
 ENTRYPOINT ["pi"]

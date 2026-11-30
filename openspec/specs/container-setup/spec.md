@@ -29,7 +29,7 @@ Setup SHALL explain and collect network mode, provider authentication method whe
 #### Scenario: First setup choices
 
 - **WHEN** the user reviews first-run defaults on a host where a same-host launch service is reachable or can be started
-- **THEN** network options distinguish offline, provider-restricted and unrestricted use, and provider questions list the four API-key methods with their hosts
+- **THEN** network options distinguish offline, mirror, provider-restricted and unrestricted use, and provider questions list the four API-key methods with their hosts
 - **AND** accepting the first-run network/authentication defaults selects provider/`anthropic` without requiring the key to be set yet
 - **AND** shared host credentials, isolated fresh state, worktree-parent exposure and permission bypass are explained before selection
 
@@ -41,8 +41,13 @@ Setup SHALL explain and collect network mode, provider authentication method whe
 
 #### Scenario: Previously saved network mode
 
-- **WHEN** setup is rerun with a saved configuration, including explicit offline mode, and a same-host launch service is reachable or can be started
+- **WHEN** setup is rerun with a saved configuration, including explicit offline or mirror mode, and a same-host launch service is reachable or can be started
 - **THEN** the saved network mode remains the proposed choice instead of the first-run provider default
+
+#### Scenario: Operator selects mirror networking
+
+- **WHEN** a same-host launch service is available or startable and the operator chooses mirror mode
+- **THEN** setup offers the upstream request-visibility acknowledgement and skips provider policy and authentication questions
 
 ### Requirement: Optional authority requires deliberate selection
 
@@ -124,7 +129,7 @@ Managed launches SHALL verify the entry script, the launcher core and the agent 
 
 ### Requirement: Mode-specific image and guard preparation
 
-Setup SHALL inspect or prepare the runtime image and the additional components required by the selected mode. Every mode SHALL also receive the session engine image (`localhost/pi-container-engine:latest`), built from its digest-pinned base, and the engine seccomp profile derived from the engine host's default profile. Restricted modes SHALL receive a validated static guard and digest manifest; provider mode SHALL also receive a valid selected policy, private runtime directory and immutable proxy image identity. Existing suitable artifacts SHALL be reused unless refresh is approved.
+Setup SHALL inspect or prepare the runtime image and the additional components required by the selected mode. Every mode SHALL also receive the session engine image (`localhost/pi-container-engine:latest`), built from its digest-pinned base, and the engine seccomp profile derived from the engine host's default profile. Restricted modes SHALL receive a validated static guard and digest manifest. Mirror and provider modes SHALL also receive a private egress runtime directory and an immutable proxy image identity. Provider mode SHALL receive a valid selected provider policy. Existing suitable artifacts SHALL be reused unless refresh is approved.
 
 #### Scenario: Fresh provider setup
 
@@ -149,9 +154,15 @@ Setup SHALL inspect or prepare the runtime image and the additional components r
 - **WHEN** setup prepares any mode
 - **THEN** the installation records the engine image identity and the engine seccomp profile, and a later setup reuses them unless their inputs or the engine host's default profile changed
 
+#### Scenario: Fresh mirror setup
+
+- **WHEN** mirror setup is approved with no prepared artifacts
+- **THEN** setup prepares the runtime and engine images, the guard, a private egress runtime and an immutable proxy image with the protected mirror inputs
+- **AND** it qualifies the candidate through the selected runtime path
+
 ### Requirement: Persistent non-secret managed launch preferences
 
-Setup SHALL save versioned non-secret preferences (schema 3) and a managed launcher usable from any workspace without exports. Preferences and launcher code SHALL stay outside application-writable mounts and be validated before use. The launcher SHALL preserve arguments, stdin, terminal handling and the current directory. Direct invocation SHALL accept explicit runtime modes. An unset or empty effective mode SHALL select Pi's provider default, which needs the provider settings or gets setup guidance. The saved workspace scope SHALL apply only to session launches: host management commands such as `--container-toolchain` SHALL reach the wrapper with their arguments unchanged.
+Setup SHALL save versioned non-secret preferences (schema 3) and a managed launcher usable from any workspace without exports. Preferences and launcher code SHALL stay outside application-writable mounts and be validated before use. The launcher SHALL preserve arguments, stdin, terminal handling and the current directory. Direct invocation SHALL accept explicit runtime modes. An unset or empty effective mode SHALL select Pi's provider default, which needs the provider settings or gets setup guidance. The saved workspace scope SHALL apply only to session launches: host management commands such as `--container-toolchain` and `--container-mirror` SHALL reach the wrapper with their arguments unchanged.
 
 #### Scenario: New terminal and workspace
 
@@ -184,13 +195,13 @@ Setup SHALL save versioned non-secret preferences (schema 3) and a managed launc
 
 #### Scenario: Saved mode supplies launch configuration
 
-- **WHEN** a validated managed launcher supplies saved offline, provider or unrestricted mode and there is no network environment override
+- **WHEN** a validated managed launcher supplies saved offline, mirror, provider or unrestricted mode and there is no network environment override
 - **THEN** the wrapper uses that mode instead of its default
 - **AND** existing mode-specific readiness and qualification checks still determine whether an application can start
 
 #### Scenario: Empty network override is not replaced
 
-- **WHEN** an operator explicitly sets `PI_CONTAINER_NETWORK` to an empty value for a managed launch whose saved mode is offline or unrestricted
+- **WHEN** an operator explicitly sets `PI_CONTAINER_NETWORK` to an empty value for a managed launch whose saved mode is offline, mirror or unrestricted
 - **THEN** the empty value overrides the saved mode and the wrapper applies its provider default, with setup guidance when the provider settings are missing
 - **AND** it does not silently restore the saved mode
 
@@ -206,18 +217,31 @@ Setup SHALL save versioned non-secret preferences (schema 3) and a managed launc
 - **THEN** the toolchain command lists the library and no session starts
 - **AND** a session started by the same launcher still mounts the parent of the current directory
 
+#### Scenario: Mirror command with the saved worktree scope
+
+- **WHEN** setup saved worktree scope and the operator invokes `--container-mirror add` through the managed launcher
+- **THEN** the host management command checks that the import is outside the widened workspace and the session's writable state mounts
+
 ### Requirement: Credential-preserving authentication assistance
-Setup SHALL offer the profile's API-key methods and SHALL NOT copy credentials, collect or persist API keys or tokens in setup preferences, or call a model. Authentication SHALL use the chosen installed sandbox and preserve its selected network and CA policies. When a profile has no interactive login method, setup SHALL report authentication as pending with the variable to supply.
+
+For workflows that use provider authentication, setup SHALL offer the profile's API-key methods and SHALL NOT copy credentials, collect or persist API keys or tokens in setup preferences, or call a model. Authentication SHALL use the chosen installed sandbox and preserve its selected network and CA policies. When a profile has no interactive login method, setup SHALL report authentication as pending with the variable to supply.
 
 #### Scenario: API key unavailable
+
 - **WHEN** an API-key method is selected but its variable is not set
 - **THEN** sandbox preparation can complete with authentication explicitly pending and instructions for supplying the key through the existing runtime mechanism
 - **AND** no paid model request is made automatically
 
 #### Scenario: Method names the forwarded key
+
 - **WHEN** the operator selects `anthropic`, `openai`, `gemini` or `openrouter`
 - **THEN** setup saves the matching protected profile and names `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` or `OPENROUTER_API_KEY` as the next authentication action
 - **AND** it publishes no port and adds no host-network exception for a browser callback
+
+#### Scenario: Mirror setup skips authentication assistance
+
+- **WHEN** setup prepares a mirror workflow
+- **THEN** setup offers no provider login or API-key prompt and reports authentication as not applicable
 
 ### Requirement: Verified readiness with separate authentication status
 Setup SHALL declare the selected sandbox ready only after installed-path checks, engine verification, artifact validation and a smoke launch succeed through the actual selected runtime path. Restricted candidates SHALL additionally pass the installation enforcement gate and publish its protected matching report before activation. Completion output SHALL separately report authentication as verified, pending or not applicable, provide the launch/rerun commands and identify PATH requirements.
@@ -347,22 +371,26 @@ Setup SHALL build a new runtime image by running the installed release's `pi-con
 - **THEN** the wrapper's build receives no build secret and no host CA bundle
 
 ### Requirement: Provider residual exfiltration acknowledgement
+
 When provider mode is selected, setup SHALL show a residual-exfiltration notice before authentication questions. The notice SHALL state that the allowed hosts of the selected profile can receive workspace data sent with attacker-supplied credentials. Setup SHALL require explicit acknowledgement. Declining SHALL return to the network-mode choice and SHALL NOT select another mode on the operator's behalf. The acknowledgement is not stored.
 
 #### Scenario: Operator acknowledges the notice
+
 - **WHEN** the operator selects provider mode and acknowledges the notice
 - **THEN** setup continues with the authentication question
 - **AND** the setup plan and saved preferences are otherwise unchanged
 
 #### Scenario: Operator declines the notice
+
 - **WHEN** the operator selects provider mode and declines the acknowledgement
 - **THEN** setup asks for the network mode again, with no mode silently substituted
 - **AND** no installation, image or state mutation has occurred
 
 #### Scenario: Rerun or non-provider mode
-- **WHEN** setup is rerun with saved provider mode, or offline or unrestricted mode is selected
+
+- **WHEN** setup is rerun with saved provider mode, or offline, mirror or unrestricted mode is selected
 - **THEN** a provider selection asks for the acknowledgement again
-- **AND** offline and unrestricted selections do not show the provider notice
+- **AND** offline, mirror and unrestricted selections do not show the provider notice
 
 ### Requirement: Setup collects agent resource budgets and session lifetime
 Setup SHALL ask for the agent memory, CPU and process budgets and the optional session lifetime. It SHALL validate each answer with the same rules as the wrapper and repeat the question after an invalid answer. First-run defaults SHALL be `4g`, `2`, `512` and `0` (disabled). On rerun, the saved values SHALL be proposed. The setup plan SHALL list the selected values before confirmation.
@@ -448,7 +476,7 @@ Before asking for the network mode, setup SHALL check, read-only, whether a same
 #### Scenario: Host without systemd user manager or service
 
 - **WHEN** setup runs where no launch service answers and `systemctl --user` is missing or fails, as in a Podman machine distribution on WSL
-- **THEN** setup states that offline and provider networking need a same-host service and that none is available or startable
+- **THEN** setup states that offline, mirror and provider networking need a same-host service and that none is available or startable
 - **AND** it asks for explicit confirmation of unrestricted networking and saves the local engine as the launch endpoint
 
 #### Scenario: Local endpoint leaves CONTAINER_HOST unset
@@ -463,7 +491,7 @@ Before asking for the network mode, setup SHALL check, read-only, whether a same
 
 #### Scenario: Saved restricted mode without a service
 
-- **WHEN** setup is rerun with saved offline networking and no service is reachable or startable any longer
+- **WHEN** setup is rerun with saved offline or mirror networking and no service is reachable or startable any longer
 - **THEN** setup does not propose offline, states that the saved mode cannot be kept, and changes to unrestricted only after explicit confirmation
 
 #### Scenario: Service reachable or startable
@@ -560,3 +588,38 @@ After setup prepares the runtime image of a new release, it SHALL rerun the chec
 
 - **WHEN** no toolchain is installed, or every installed toolchain was verified on the new base
 - **THEN** setup runs no toolchain check
+
+### Requirement: Mirror upstream visibility acknowledgement
+
+Setup SHALL disclose that approved mirror upstreams can observe allowed request paths and timing. Selecting mirror mode SHALL require explicit acknowledgement before resource preparation.
+
+#### Scenario: Operator acknowledges the mirror notice
+
+- **WHEN** the operator selects mirror mode and acknowledges the notice
+- **THEN** setup continues preparing the mirror workflow
+
+#### Scenario: Operator declines the mirror notice
+
+- **WHEN** the operator selects mirror mode and declines the acknowledgement
+- **THEN** setup offers the network choices again before mutating any installation, image or state resources
+
+### Requirement: Self-contained image build contexts
+
+Every image build context shipped by a release SHALL admit through its `.containerignore` allowlist every source file copied by its `Containerfile`, and every Python module copied into the proxy or runtime image SHALL have its local module imports present in that image. Setup SHALL include `network/.containerignore` in the proxy image reuse inputs so build-context filter changes trigger a rebuild.
+
+#### Scenario: Proxy image build context admits all mirror modules
+
+- **WHEN** setup builds the egress proxy image from `network/Containerfile`
+- **THEN** `network/.containerignore` admits `Containerfile`, `.containerignore`, and every module named in `COPY` (including `mirror.py`, `mirror_policy.py`, `mirror_cache.py`, and `mirror_metadata.py`)
+- **AND** every local module imported by those proxy files is copied into `/opt/sandbox-egress/`
+
+#### Scenario: Runtime image includes modules imported by copied egress code
+
+- **WHEN** the runtime image is built from `Containerfile`
+- **THEN** `.containerignore` admits every file copied by `Containerfile`
+- **AND** `Containerfile` copies `network/revisions.py` alongside `network/relay.py` and `network/mux.py` so `/opt/sandbox-egress/mux.py` resolves its local imports inside the built image
+
+#### Scenario: Proxy image reuse invalidates when the build-context allowlist changes
+
+- **WHEN** `network/.containerignore` differs between the previous release and the candidate release during setup
+- **THEN** setup does not reuse the previous proxy image identity and builds a fresh proxy image

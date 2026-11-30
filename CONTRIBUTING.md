@@ -43,7 +43,7 @@ bash tests/run-runtime.sh --guard      # guard fixtures (toolchain image require
 ```
 
 `launcher/`, `network/`, `setup/` and the shared tests are copied unchanged
-from `sandbox-container` (tag `sandbox-ref-36`); never edit them here. Fix a
+from `sandbox-container` (tag `sandbox-ref-37`); never edit them here. Fix a
 defect in `sandbox-container` first, then copy the files again and update the
 manifest in `tests/test_reference_copy.py`.
 

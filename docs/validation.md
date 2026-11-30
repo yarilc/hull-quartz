@@ -1,5 +1,60 @@
 # Validation evidence
 
+## Adoption of `sandbox-ref-37`: 2026-11-30
+
+Pi's shared manifest pins `sandbox-container` commit
+`be3756828e78aef03770ad8ad9d273051bfe2311`. Propagation updated 33 shared
+files and added 10, with zero removals. The PowerShell entry and
+`.gitattributes` match the tag byte for byte. Pi 1.5.2 and OpenSpec 2.0.0 are
+the pinned runtime inputs.
+
+The working session used host Python 3.11.2 and Podman client 4.3.1 with the
+Windows Podman Machine's rootless Podman 6.2.0 engine on WSL2 kernel
+`6.6.87.2-microsoft-standard-WSL2`. The session reached the engine over TCP.
+It reported Netavark and `cgroupfs`. Suites requiring private executable
+storage ran on native `0700` tmpfs in Docgen or Rocky Linux 9 because the
+Windows workspace reports mode `0777` and the session's `/tmp` is noexec.
+
+| Check | Working-session result |
+| --- | --- |
+| Reference copy and wrapper alignment | 26 passed on host Python 3.11.2, including the tagged sibling comparison. |
+| Static image pins and build contexts | Nine passed. The wrapper staleness probe passed after modifying only the fixture's revision module. |
+| Runtime and proxy build contexts | Podman builds using Docgen as the fixture base passed. The runtime context admitted exactly six files and loaded the relay. The proxy context admitted its tagged sources, loaded the mirror imports and reported mux protocol 2. |
+| Readiness fixtures | All four mutations changed the tagged readiness record. Source inspection confirmed the current TLS marker and guard revision. The real rollback and readiness cases require the prepared Pi runtime. |
+| Pi wrapper and mirror-profile suites | 29 passed in Docgen on Python 3.12.3. The corrected Pi fixture strips the relay mode flag before comparing the application's arguments. The mirror case checks that flag, the original arguments and Pi's protected environment. |
+| Guided setup wrapper | 10 passed in Docgen. Includes acknowledgement and refusal, the four saved modes, the empty Bash override, offline and mirror authentication behavior and legacy delegation refusal. |
+| Shared launcher and guided setup | 209 passed in Docgen. Synthetic checks covered offline isolation, mirror-only arguments, provider and mirror coexistence, ownership and cleanup, and mode-specific setup. |
+| Other shared suites and opt-in discovery | 342 ran in Docgen, with 254 passes and 88 skips. Covers image pins, egress policy, transport, guard, qualification, toolchain selection, Windows bootstrap and engine unit checks. Skips include cases requiring the prepared runtime, guard, installed engine, or Windows drive. |
+| Dependency mirror | 22 passed on host Python 3.11.2, including an actual npm install through the controlled test mirror, read-only route enforcement, the approved-prefix cases and verified upstream tests. |
+| Rocky Linux 9 host-side profile compatibility | 14 passed with Python 3.9.25 against protected temporary storage, covering profile imports, routing and host verification behavior. |
+| Pi host mirror command | In a protected disposable release, listed the catalog, installed `rocky9` and `al2023`, showed their revisions, refused a file under the writable workspace and removed `rocky9`. |
+| Runner preflight | All ten selected modes stopped because `localhost/pi-container:latest` was absent. The Pi guard-toolchain and private engine images and the pinned recipe bases were also absent. Full Pi runtime, setup activation and rollback, live coexistence and nested signed DNF await a prepared installation. |
+| Syntax and lint | Bash syntax passed for 14 tracked scripts. All 41 changed Python files compiled. Tracked PowerShell files passed the ASCII check. Pinned ShellCheck and PSScriptAnalyzer images and local executables were unavailable. |
+| OpenSpec and whitespace | Strict change validation, `git diff --check` and OpenSpec Markdown spacing checks passed. The sync preview passed all 14 specs, applied 15 additions and 34 modifications and retained Pi's existing scenarios and the engine capability label. The same 27 canonical requirement-length warnings appear before and after the preview. |
+
+The reference's separate mirror validation for this revision records 22
+passes on Rocky Linux 9, 21 passes and one skip on WSL, and 23 passes and one
+skip on Windows PowerShell 7. See the tagged reference's validation record
+for the environments and individual results.
+
+### Follow-up after closure
+
+- Refresh the prepared Pi images and qualification on WSL or native Linux.
+  Run `bash tools/adoption-run.sh ../pi-container sandbox-ref-36 sandbox-ref-37`
+  and `bash tools/mirror-validate.sh ../pi-container` from `sandbox-container`.
+  Include mirror/provider coexistence and signed nested DNF with registered
+  systemd toolchains. Pinned lint checks remain pending.
+- Refresh the Windows installation through setup. Run
+  `.\tools\windows-validate.ps1 -Checkout <Windows checkout>` on Windows
+  PowerShell 5.1 and
+  `.\tools\mirror-validate.ps1 -Checkout <Windows checkout>` on Windows
+  PowerShell 5.1 and PowerShell 7. Windows-drive profile import, live mirror
+  and nested validation remain pending.
+- Record the host results and propagate Pi's parity row after merge.
+  Track any defects from those runs in separate changes.
+
+## Wrapper alignment baseline: 2026-11-03
+
 Change: `align-container-execution-and-sandboxing`, 2026-11-03.
 
 ## Environment and boundaries
