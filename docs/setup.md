@@ -1,7 +1,7 @@
 # Interactive sandbox setup
 
 The durable contract is [container-setup](../openspec/specs/container-setup/spec.md).
-It is copied unchanged from `sandbox-container` at tag `sandbox-ref-37`
+It is copied unchanged from `sandbox-container` at tag `sandbox-ref-38`
 (`setup/`); Pi values come from `agent/profile.json`. The archived change
 `openspec/changes/archive/<date>-add-container-setup/` retains the design, tasks
 and delta specifications.
@@ -195,7 +195,7 @@ private `qualification/` directory. A failed or interrupted candidate keeps the
 previous release selected. Authentication remains a separate status.
 
 Existing managed restricted installations must rerun setup and approve the
-prepared image refresh for `sandbox-ref-37`. The current guard revision
+prepared image refresh for `sandbox-ref-38`. The current guard revision
 `abi3-seccomp-mux-v2` and mux protocol 2 require matching relay and proxy code.
 Manually prepared installations can invoke `--container-qualify` after
 refreshing those components, with their explicit environment
@@ -309,8 +309,13 @@ Use the managed host command `pi-container --container-mirror` with
 Verification probes each upstream over verified HTTPS. The protected shared
 library is `${XDG_DATA_HOME:-$HOME/.local/share}/sandbox-mirrors` inside the
 machine that runs the wrapper. Catalog names come from
-`setup/mirror-catalog/`, including `rocky9` and the release-specific
-`al2023`.
+`setup/mirror-catalog/`: `rocky9`, the release-specific `al2023` and four
+opt-in (`default: false`) public language profiles, `maven-central`, `pypi`,
+`npm` and `crates-io`. Add one by name and check it with `verify`. The
+`maven3.9`, `python3.13`, `node24` and `rust` catalog toolchains declare the
+matching names in `registries`, and the `go` recipe declares `go` for an
+operator Go profile. `--container-toolchain add` prints a recipe's declared
+names and notes.
 
 Operator JSON profiles contain schema `1`, a name, a revision, a Boolean
 `default` and an `upstreams` array. Each upstream declares an `id`, an
@@ -318,7 +323,11 @@ Operator JSON profiles contain schema `1`, a name, a revision, a Boolean
 its permitted `addresses`. An upstream with split metadata and packages can
 add multiple HTTPS `artifact_bases`, each with its own address scope. Go
 upstreams that can fetch modules on demand declare their approved
-`module_prefixes`. Profiles describe routes and carry no credentials.
+`module_prefixes`. A Go upstream can also declare a separate `sumdb`
+checksum database origin: an HTTPS `base_url` with optional LAN `addresses`,
+under the same rules. Other ecosystems cannot declare it. `probe_path`
+selects a small approved index for verification. Profiles describe routes
+and carry no credentials.
 
 On Linux and WSL, import from protected native paths outside the workspace,
 widened worktree and state mounts. On Windows, import a regular file on a
@@ -336,11 +345,51 @@ In mirror and provider sessions, installed defaults are active. Add other
 installed profiles by name using `.sandbox-mirrors.json` with a single
 `profiles` array, or through an eligible default toolchain's `registries`
 array in its schema 2 recipe. The launcher snapshots the selections before
-start and prints active profile names and revisions.
+start and prints active profile names and revisions. It warns about
+uninstalled names in `.sandbox-mirrors.json` and silently omits uninstalled
+names that only a toolchain's `registries` declare. Installed catalog
+toolchains keep their earlier `registries` and notes until
+`pi-container --container-toolchain add <name>` reinstalls them.
 
-The launcher sets `MAVEN_ARGS`, `PIP_INDEX_URL`, `npm_config_registry` and
-`GOPROXY` when their ecosystems have active routes. With an active Cargo
-route, use `cargo --config /opt/sandbox-egress/client/cargo.toml`.
+The launcher sets `MAVEN_ARGS` (for example with `maven-central`),
+`PIP_INDEX_URL` (`pypi`), `npm_config_registry` (`npm`) and `GOPROXY` with
+`GOSUMDB=sum.golang.org` when their ecosystems have active routes. With an
+active Cargo route (`crates-io`), use
+`cargo --config /opt/sandbox-egress/client/cargo.toml`.
+
+Go has no catalog profile, because approved `module_prefixes` are an operator
+trust decision. Public `https://proxy.golang.org/` does not serve
+`/sumdb/sum.golang.org/supported`, so a profile for it declares `sumdb` with
+`https://sum.golang.org/`. The mirror then answers `supported` locally with
+`200`, and forwards `latest` and `tile` requests, and `lookup` requests for
+approved modules, to `sum.golang.org` over verified HTTPS. `verify` probes
+both origins. A Go proxy that serves `/sumdb/sum.golang.org/` itself can omit
+`sumdb`. Go's `@v/list` and `@latest` probes for a strict path-segment
+ancestor of an approved prefix, such as `golang.org/@v/list` when
+`golang.org/x/text` is approved, get a local `404` without an upstream
+request. For example:
+
+```json
+{
+  "schema": 1,
+  "name": "go",
+  "revision": "1",
+  "default": false,
+  "upstreams": [
+    {
+      "id": "goproxy",
+      "ecosystem": "go",
+      "base_url": "https://proxy.golang.org/",
+      "probe_path": "golang.org/x/text/@v/list",
+      "module_prefixes": ["golang.org/x/text", "github.com/google/uuid"],
+      "sumdb": {
+        "base_url": "https://sum.golang.org/"
+      }
+    }
+  ]
+}
+```
+
 For DNF, configure a repository with the local mirror URL as
 `baseurl`, set `gpgcheck=1` and use a trusted distribution or operator key.
 Use `repo_gpgcheck=1` when the repository publishes signed metadata.

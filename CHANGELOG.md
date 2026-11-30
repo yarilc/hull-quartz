@@ -12,6 +12,13 @@ for the wrapper script (distinct from the Pi Coding Agent version in `.version`)
 
 ### Added
 
+- Adopt `sandbox-ref-38`. Go mirror profiles can declare a separate
+  `sum.golang.org` checksum database origin, so public `proxy.golang.org`
+  works with checksum verification and narrow module prefixes. The mirror
+  catalog adds the opt-in `maven-central`, `pypi`, `npm` and `crates-io`
+  profiles, and the language toolchain recipes name them in `registries`.
+  `--container-toolchain add` prints a recipe's profile names and notes. Rerun
+  guided setup and approve the prepared image refresh.
 - Adopt `sandbox-ref-37` and add read-only dependency mirrors in mirror and
   provider sessions. Manage approved profiles with `--container-mirror` on
   Linux and Windows. Refresh prepared images and qualification for existing

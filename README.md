@@ -322,7 +322,7 @@ never retries with unrestricted networking.
 | `unrestricted` (explicit only) | Ordinary runtime networking | Private engine inside the session namespace when the library holds images; no host socket |
 
 The restricted implementation is shared with `sandbox-container` and copied
-unchanged from its tag `sandbox-ref-37`; see
+unchanged from its tag `sandbox-ref-38`; see
 [docs/network-contract.md](docs/network-contract.md) and
 [network/README.md](network/README.md).
 
@@ -380,11 +380,14 @@ pi-container --container-mirror verify rocky9
 pi-container --container-mirror remove project-deps
 ```
 
-Setup ships Rocky Linux 9 and release-specific Amazon Linux 2023 profiles.
-Custom profiles can define RPM, Maven, PyPI, npm, Cargo and Go routes, with
-multiple approved artifact prefixes. Keep import files outside writable
-workspace, worktree and state mounts. The library lives in protected native
-storage and is shared by the wrappers.
+Setup ships Rocky Linux 9 and release-specific Amazon Linux 2023 profiles,
+and four opt-in public language profiles: `maven-central`, `pypi`, `npm` and
+`crates-io`. Custom profiles can define RPM, Maven, PyPI, npm, Cargo and Go
+routes, with multiple approved artifact prefixes. Go modules use an operator
+profile with approved module prefixes and the `sum.golang.org` checksum
+database. Keep import files outside writable workspace, worktree and state
+mounts. The library lives in protected native storage and is shared by the
+wrappers.
 
 New sessions automatically use installed default profiles. A workspace can
 select other installed profiles by name in `.sandbox-mirrors.json`, for
@@ -393,12 +396,15 @@ select installed profiles through their recipe's `registries` array. The
 launcher supplies active client settings. DNF needs an explicit local
 `baseurl` with package signature checks enabled. See
 [dependency mirror profiles](docs/setup.md#dependency-mirror-profiles) for
-the profile format, DNF examples and Windows drive import rules.
+the profile format, the Go profile example, DNF examples and Windows drive
+import rules.
 
-When upgrading from `sandbox-ref-36`, rerun `pi-container --container-setup`
+When upgrading to `sandbox-ref-38`, rerun `pi-container --container-setup`
 or `pi-container.ps1 --container-setup` on Windows and approve the prepared
-image refresh. The relay, guard and proxy need matching revisions and new
-qualification before restricted sessions can start.
+image refresh. Restricted sessions need new qualification before they can
+start. From `sandbox-ref-37`, the runtime image's build inputs are unchanged
+and the proxy image gains the new mirror code. From `sandbox-ref-36`, the
+relay, guard and proxy also need matching revisions.
 
 ### Provider mode
 
@@ -502,7 +508,12 @@ An argument without `/` that does not end in `.json` names a recipe of the
 release's catalog (see [Recipes](#recipes)); any other argument is a recipe
 file. `list` shows the name, version, default flag, size, requirements and
 verified base of each installed toolchain, then the catalog recipes that are
-not installed.
+not installed. The `go`, `maven3.9`, `python3.13`, `node24` and `rust`
+catalog recipes declare their [dependency mirror](#dependency-mirror) profile
+names in `registries` (`go`, `maven-central`, `pypi`, `npm`, `crates-io`).
+After installing a recipe, `add` prints its declared profile names and notes.
+Reinstall an installed catalog toolchain with `add` to pick up updated
+names and notes.
 
 - **Sources:** a toolchain is a relocatable directory tree, assembled from one
   or more sources: a path inside an OCI image referenced by `@sha256:` digest,
@@ -1464,7 +1475,7 @@ for lint commands.
 ## Shared sandbox components and the agent profile
 
 `network/`, `setup/`, `launcher/` and the shared tests come unchanged from the
-reference repository `sandbox-container` (tag `sandbox-ref-37`) and are shared
+reference repository `sandbox-container` (tag `sandbox-ref-38`) and are shared
 with the Claude, Codex, Antigravity and OpenCode wrappers. They contain no
 Pi-specific names. `launcher/core.sh` is the whole launcher: `pi-container.sh`
 is the thin entry script every wrapper shares, and `agent/launcher.sh` holds the
