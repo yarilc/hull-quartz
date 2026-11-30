@@ -531,18 +531,34 @@ setTimeout(()=>{ kids.forEach(k=>{ try{k.kill()}catch(e){} }); console.log(refus
         shutil.copyfile(ROOT / '.containerignore', context / '.containerignore')
         (context / '.version').write_text('dummy')
         (context / '.gitignore').write_text('dummy')
-        for name in ('.pi/agent/auth.json','.env','unknown','tests/sentinel','nested/Containerfile',
-                     'network/relay.py','network/mux.py','network/proxy.py','network/bin/sandbox-egress-guard',
+        (context / 'network').mkdir()
+        for module in ('relay.py', 'mux.py', 'revisions.py'):
+            shutil.copyfile(ROOT / 'network' / module, context / 'network' / module)
+        for name in ('.pi/agent/auth.json', '.env', 'unknown', 'tests/sentinel', 'nested/Containerfile',
+                     'network/proxy.py', 'network/bin/sandbox-egress-guard', 'network/unknown/revisions.py',
                      'nested/network/relay.py'):
-            path=context/name
-            path.parent.mkdir(parents=True,exist_ok=True)
+            path = context / name
+            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text('DUMMY-NOT-A-CREDENTIAL')
-        (context/'Containerfile').write_text('FROM '+IMAGE+'\nCOPY . /context\nRUN test ! -e /context/.env && test ! -e /context/.pi && test ! -e /context/unknown && test ! -e /context/tests && test ! -e /context/nested && test ! -e /context/.gitignore && test "$(find /context -type f | wc -l)" = 5 && test -f /context/Containerfile && test -f /context/.containerignore && test -f /context/.version && test -f /context/network/relay.py && test -f /context/network/mux.py && test ! -e /context/network/proxy.py && test ! -e /context/network/bin\n')
-        iid=self.base/'image-id'
+        (context / 'Containerfile').write_text(
+            f'FROM {IMAGE}\n'
+            'COPY . /context\n'
+            'RUN test "$(find /context -type f | wc -l)" = 6 && '
+            'test -f /context/Containerfile && test -f /context/.containerignore && '
+            'test -f /context/.version && test -f /context/network/relay.py && '
+            'test -f /context/network/mux.py && test -f /context/network/revisions.py && '
+            'test ! -e /context/network/bin && test ! -e /context/network/unknown && '
+            'python3 /context/network/relay.py 2>&1 | grep -Fx "relay requires an absolute application path"\n'
+        )
+        iid = self.base / 'image-id'
+
         def remove():
-            if iid.exists(): self.engine('rmi','--force',iid.read_text().strip())
+            if iid.exists():
+                self.engine('rmi', '--force', iid.read_text().strip())
+
         self.addCleanup(remove)
-        result=self.engine('build','--iidfile',str(iid),'--file',str(context/'Containerfile'),str(context),timeout=180)
+        result = self.engine('build', '--pull=never', '--iidfile', str(iid),
+                             '--file', str(context / 'Containerfile'), str(context), timeout=180)
         self.assert_success(result)
 
     def test_declared_runtime_limits_and_owned_id(self):

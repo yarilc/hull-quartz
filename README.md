@@ -34,7 +34,8 @@ See [docs/setup.md](docs/setup.md). A launch with an unset or empty
 `PI_CONTAINER_NETWORK` selects `provider`, the default; without a protected
 installation or the provider settings that setup saves, it stops with
 `setup required:` guidance before any engine call. Setup is never started
-automatically. Offline sessions cannot reach any model provider.
+automatically. Offline sessions have no external access. Mirror sessions reach
+approved dependency repositories through the read-only mirror.
 
 ### Direct operator launches
 
@@ -58,7 +59,7 @@ pic --version
 
 Building the image, including the first build, needs exact
 `PI_CONTAINER_MAINTENANCE=1`. When `Containerfile`, `.containerignore`,
-`network/relay.py`, `network/mux.py` or `.version` changes, the image is
+`network/relay.py`, `network/mux.py`, `network/revisions.py` or `.version` changes, the image is
 stale: the launch stops until `--container-build` is run again under
 maintenance. For restricted networking, see [Network modes](#network-modes).
 For running container-based tests through a private session engine (replacing
@@ -76,6 +77,7 @@ pic --container-build                # refresh the image only, then exit
 pic --container-shell -c 'make test' # Bash with the same sandbox; gets its arguments
 pic --container-git-worktree         # expose the entire immediate parent
 pic --container-toolchain list       # manage the toolchain library; first argument
+pi-container --container-mirror list # manage mirror profiles; first argument
 ```
 
 Worktree mode keeps the physical original workdir but exposes siblings in the
@@ -198,8 +200,10 @@ PI_NPM_CACHE_SIZE=512M pic install npm:pi-web-access
 ### API keys
 
 In `provider` mode the wrapper forwards, by name, only the key of the selected
-profile, and `offline` forwards none (see [Provider mode](#provider-mode)).
-Unrestricted sessions get a key only when `PI_CONTAINER_ENV_VARS` lists it:
+profile (see [Provider mode](#provider-mode)). Provider keys are forwarded
+automatically only in provider mode. The explicit forwarding list
+`PI_CONTAINER_ENV_VARS` applies to mirror and unrestricted sessions. Mirror
+upstream requests are credential-free.
 
 | Variable | Profile |
 | --- | --- |
@@ -261,7 +265,7 @@ Every session receives `USER`, `EDITOR=nano`, `VISUAL=nano`, and by name
 kept. In `unrestricted` mode, `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`,
 `NO_PROXY` and their lowercase forms set on the host are also forwarded by name,
 the session runs with `--init` and sees its container name as `CONTAINER_NAME`.
-In offline and provider sessions the confined guard plays the role of
+In offline, mirror and provider sessions the confined guard plays the role of
 `--init`: Ctrl+C and the shutdown signals reach Pi, and the session ends with
 Pi's status.
 Restricted modes never forward host proxy or CA variables.
@@ -270,7 +274,7 @@ Restricted modes never forward host proxy or CA variables.
 
 | Variable | Purpose |
 | --- | --- |
-| `PI_CONTAINER_NETWORK` | Network mode: `offline`, `provider` or `unrestricted`; unset or empty selects `provider`. See [Network modes](#network-modes) |
+| `PI_CONTAINER_NETWORK` | `offline`, `mirror`, `provider` or `unrestricted`. An unset or empty direct-launch value selects `provider`. See [Network modes](#network-modes) |
 | `PI_CONTAINER_MAINTENANCE` | Exactly `1` authorizes image builds and proxy pulls |
 | `PI_CONTAINER_CONFIG_DIR` | Private host directory replacing only `~/.pi`; conflicts with `PI_CONTAINER_STATE_DIR`. Inside the session it is always `/pi-home/.pi` |
 | `PI_CONTAINER_TRUST_HOST_CA`, `PI_CONTAINER_CA_BUNDLE` | Opt-in host CA trust; see [Host CA trust](#host-ca-trust) |
@@ -313,17 +317,18 @@ never retries with unrestricted networking.
 | Mode | Agent network | Session container engine |
 | --- | --- | --- |
 | `offline` | Own loopback, pipes and connected socket pairs only; no model provider is reachable | Private engine inside the offline namespace when the library holds images; no host socket |
-| `provider` (default) | As offline, plus the exact HTTPS host of one protected provider profile through an external proxy | Private engine inside the provider namespace when the library holds images; no host socket |
+| `mirror` | Read-only dependency requests to approved upstream routes via the confined loopback mirror | Private engine shares the mirror endpoint when the library holds images |
+| `provider` (default) | Approved CONNECT destinations for the selected provider profile and approved reads through active mirror routes | Private engine shares the session network boundary when the library holds images |
 | `unrestricted` (explicit only) | Ordinary runtime networking | Private engine inside the session namespace when the library holds images; no host socket |
 
 The restricted implementation is shared with `sandbox-container` and copied
-unchanged from its tag `sandbox-ref-36`; see
+unchanged from its tag `sandbox-ref-37`; see
 [docs/network-contract.md](docs/network-contract.md) and
 [network/README.md](network/README.md).
 
 ### Restricted prerequisites and qualification
 
-Offline and provider modes require:
+Offline, mirror and provider modes require:
 
 - host Python 3;
 - a same-host Unix rootless Podman >= 4.9 service with Netavark;
@@ -350,9 +355,50 @@ release acceptance inventory is empty, so installations report
 Restricted sessions receive no host proxy or CA variables, and
 `PI_OFFLINE=1`, `PI_SKIP_VERSION_CHECK=1` and `PI_TELEMETRY=0` are set after
 forwarding. Writable `~/.pi` settings cannot re-enable Pi's startup network
-operations. Runtime `npm`/`pi install` package downloads and named Unix
-sockets are unavailable: preinstall extensions in unrestricted mode or during
-maintenance. Pi's tools and its TUI were verified under the guard; see [the validation record](docs/validation.md).
+operations. A configured mirror can serve approved package reads. Use
+unrestricted maintenance to prepare extensions that need unapproved endpoints.
+Named Unix sockets remain unavailable in restricted sessions. See
+[the validation record](docs/validation.md) for guard and TUI evidence.
+
+### Dependency mirror
+
+Select `mirror` in guided setup for dependency reads without provider access.
+In `provider` mode, active mirror routes are available alongside approved
+CONNECT traffic. Both use the confined HTTP mirror at
+`http://127.0.0.1:18081/mirror/`. The trusted service connects upstream over
+verified HTTPS. Approved upstreams can observe allowed request paths and timing.
+Choose `offline` when the session needs no external channel.
+
+Run the management command first, from the installed host launcher:
+
+```bash
+pi-container --container-mirror list
+pi-container --container-mirror add rocky9
+pi-container --container-mirror add al2023
+pi-container --container-mirror add ~/mirror-profiles/project-deps.json
+pi-container --container-mirror verify rocky9
+pi-container --container-mirror remove project-deps
+```
+
+Setup ships Rocky Linux 9 and release-specific Amazon Linux 2023 profiles.
+Custom profiles can define RPM, Maven, PyPI, npm, Cargo and Go routes, with
+multiple approved artifact prefixes. Keep import files outside writable
+workspace, worktree and state mounts. The library lives in protected native
+storage and is shared by the wrappers.
+
+New sessions automatically use installed default profiles. A workspace can
+select other installed profiles by name in `.sandbox-mirrors.json`, for
+example `{"profiles":["project-deps"]}`. Eligible default toolchains can
+select installed profiles through their recipe's `registries` array. The
+launcher supplies active client settings. DNF needs an explicit local
+`baseurl` with package signature checks enabled. See
+[dependency mirror profiles](docs/setup.md#dependency-mirror-profiles) for
+the profile format, DNF examples and Windows drive import rules.
+
+When upgrading from `sandbox-ref-36`, rerun `pi-container --container-setup`
+or `pi-container.ps1 --container-setup` on Windows and approve the prepared
+image refresh. The relay, guard and proxy need matching revisions and new
+qualification before restricted sessions can start.
 
 ### Provider mode
 
@@ -381,8 +427,8 @@ Limits:
 - **Residual exfiltration.** The proxy binds the CONNECT host to the TLS server
   name of the initial and retried ClientHello. It cannot tell your credentials
   from an attacker's, so an injected agent can send workspace data to the
-  allowed host with a foreign key or account. Only offline removes this
-  channel.
+  allowed host with a foreign key or account. Mirror and offline modes omit
+  provider CONNECT.
 - **Opaque application routing.** Matching SNI does not prove exclusive
   communication with your account. TLS 1.2 renegotiation is not inspected.
 - **Hosted tools.** Provider-hosted tools such as web search run at the
@@ -550,9 +596,9 @@ writable mounts:
   harmless native-library warning. `/run` is not writable by the session
   user. With `PI_CONTAINER_READONLY_STATE`, `~/.pi` and `~/.agents` are
   read-only too.
-- **Dependency downloads** (Maven, npm, pip, Cargo, Go modules) need network
-  access that provider and offline modes do not grant. Provide dependencies in
-  the workspace, or use an unrestricted session.
+- **Dependency downloads:** use the [dependency mirror](#dependency-mirror)
+  for approved reads in mirror or provider sessions. Supply dependencies
+  locally for offline sessions.
 
 #### Images
 
@@ -819,7 +865,7 @@ process budget uses the process rlimit, as the launch notices state (see
 
 | Variable | Meaning |
 | --- | --- |
-| `PI_CONTAINER_NETWORK` | `provider`, `offline` or `unrestricted` for one launch (default: the mode setup saved); a restricted mode needs a setup that prepared it |
+| `PI_CONTAINER_NETWORK` | `provider`, `mirror`, `offline` or `unrestricted` for one launch. The default is the mode setup saved. Restricted modes require compatible preparation. |
 | `PI_CONTAINER_WSL_DISTRO` | WSL distribution (default `podman-machine-default`) |
 | `PI_CONTAINER_WSL_USER` | user in the distribution (default `user`) |
 | `PI_CONTAINER_WSL_INSTALLATION` | absolute installation path in the distribution, when setup used another one |
@@ -1286,9 +1332,10 @@ the upstream changelog before reusing custom providers or old extensions.
 ### Image build policy
 
 The launcher core computes a SHA-256 hash over `Containerfile`,
-`.containerignore`, `network/relay.py`, `network/mux.py` and `.version`, and
-stores it as the `build-inputs-hash` label on the built image. The build
-context contains only those five files. Pi's agent part passes the first line
+`.containerignore`, `network/relay.py`, `network/mux.py`,
+`network/revisions.py` and `.version`, and stores it as the
+`build-inputs-hash` label on the built image. The build context contains
+only those six files. Pi's agent part passes the first line
 of `.version` as `PI_VERSION` to every build; a launch stops before any image
 operation when `.version` is missing or empty. A build pulls the exact `FROM`
 base first, then runs with `--pull=never` and the docker format, without a
@@ -1388,7 +1435,7 @@ ask for `--container-build`.
 | `.version` missing or empty | Version file absent | Ensure `.version` contains the Pi version (e.g., `1.5.2`); the launch stops before any image operation without it |
 | Slow first start | apt + npm install during build | One-time cost; subsequent runs use cached image |
 | API key not recognized | Key not forwarded | Provider mode forwards only the selected profile's key; unrestricted mode needs `PI_CONTAINER_ENV_VARS` to list it |
-| `image ... is stale for the current build inputs` | `Containerfile`, `.containerignore`, `.version`, `network/relay.py` or `network/mux.py` changed | Run `PI_CONTAINER_MAINTENANCE=1 pic --container-build` |
+| `image ... is stale for the current build inputs` | The runtime recipe, allowlist, version or shipped egress modules changed | Run `PI_CONTAINER_MAINTENANCE=1 pic --container-build` |
 | Permission denied on volume | Rootful Podman (sudo) | Run without `sudo` (rootless mode) |
 | Read-only config error | `PI_CONTAINER_READONLY_STATE=1` and Pi needs to write | Disable `PI_CONTAINER_READONLY_STATE` for tasks that install extensions |
 | `npm error ENOENT ... mkdir '~/.npm'` during `pi install` | npm cache dir on the read-only rootfs | Fixed: the wrapper mounts an ephemeral tmpfs at `~/.npm`. Raise the cap with `PI_NPM_CACHE_SIZE=512M` for large extensions |
@@ -1417,7 +1464,7 @@ for lint commands.
 ## Shared sandbox components and the agent profile
 
 `network/`, `setup/`, `launcher/` and the shared tests come unchanged from the
-reference repository `sandbox-container` (tag `sandbox-ref-36`) and are shared
+reference repository `sandbox-container` (tag `sandbox-ref-37`) and are shared
 with the Claude, Codex, Antigravity and OpenCode wrappers. They contain no
 Pi-specific names. `launcher/core.sh` is the whole launcher: `pi-container.sh`
 is the thin entry script every wrapper shares, and `agent/launcher.sh` holds the

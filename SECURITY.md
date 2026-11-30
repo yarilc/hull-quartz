@@ -41,9 +41,9 @@ command line. However, the following exposure surfaces exist:
 - **Diagnostics:** keys are forwarded by name only (`--env KEY`, never
   `--env KEY=value`), so their values never appear in wrapper diagnostics.
 
-Provider sessions receive only the selected profile's key and offline sessions
-none. Unrestricted sessions receive a key only when `PI_CONTAINER_ENV_VARS`
-lists it.
+Provider sessions receive only the selected profile's key. Provider keys are
+forwarded automatically only in provider mode. Mirror upstream requests carry
+no client credentials.
 
 **Recommendations:**
 
@@ -117,13 +117,13 @@ has read access and unrestricted egress.
 
 - Treat the agent as trusted with everything it can read and reach over the
   network. Do not run it on projects containing secrets you would not give it.
-- Keep the default `provider` mode, which allows one exact provider profile,
-  or use `PI_CONTAINER_NETWORK=offline` to block all egress for tasks that do
-  not need network access. Both are enforced by a native guard and an external
-  proxy, not by client settings.
+- Use `provider` for the selected provider profile and approved dependency
+  reads, `mirror` for approved dependency reads only, or `offline` to block
+  external egress. The native guard and trusted service enforce these modes.
+  Approved mirror upstreams can see allowed request paths and timing.
 - In provider mode the allowed host can still receive data sent with an
-  attacker's key or account (residual exfiltration); only offline removes this
-  channel. See [docs/network-contract.md](docs/network-contract.md).
+  attacker's key or account (residual exfiltration). Mirror and offline modes
+  omit that provider channel. See [docs/network-contract.md](docs/network-contract.md).
 - Be cautious with untrusted project content or untrusted prompts.
 
 ### Host Git Config Exposure
@@ -202,8 +202,9 @@ When the enabled toolchain library holds at least one image toolchain, the
 session gets a private, session-owned rootless Podman engine
 (`localhost/pi-container-engine:latest`) reachable only on loopback TCP
 (`CONTAINER_HOST=tcp://127.0.0.1:2375` and `DOCKER_HOST`) inside the session's
-own network namespace. The engine shares the session's network boundary (no
-external egress in `offline`; only allowed provider destinations in `provider`),
+own network namespace. The engine shares the session's network boundary:
+offline blocks external egress, mirror permits approved dependency reads, and
+provider also permits approved CONNECT destinations. The engine
 mounts only the session workspace and the library's read-only image store
 (`.images`), carries no secrets or state mounts, and is removed with its
 writable storage when the session ends. Its fixed hardening exceptions are

@@ -1,7 +1,7 @@
 # Interactive sandbox setup
 
 The durable contract is [container-setup](../openspec/specs/container-setup/spec.md).
-It is copied unchanged from `sandbox-container` at tag `sandbox-ref-36`
+It is copied unchanged from `sandbox-container` at tag `sandbox-ref-37`
 (`setup/`); Pi values come from `agent/profile.json`. The archived change
 `openspec/changes/archive/<date>-add-container-setup/` retains the design, tasks
 and delta specifications.
@@ -36,8 +36,8 @@ and `.pi/mcp.json`. Use `--approve` for one invocation or use `/trust` in
 the Pi UI to save the decision in `~/.pi/agent/trust.json`.
 
 Accept defaults with Enter; invalid choices are requested again. Existing saved
-choices are offered for review on rerun, including a previously selected offline
-mode. The managed launcher applies the saved network choice. A direct
+choices are offered for review on rerun, including offline and mirror modes.
+The managed launcher applies the saved network choice. A direct
 invocation with `PI_CONTAINER_NETWORK` unset or empty selects `provider`;
 without a protected installation or the saved provider settings it stops with
 setup guidance before engine queries or state creation. Setup is never started
@@ -45,7 +45,7 @@ automatically. An explicit empty network override on a managed invocation also
 selects `provider`, never the saved mode; remove the override to use the saved
 choice. Offline mode cannot reach any model provider.
 
-Offline and provider networking need a same-host Unix
+Offline, mirror and provider networking need a same-host Unix
 Podman service. Before the network question, setup checks, without changing
 anything, whether a service answers at `CONTAINER_HOST`, at the saved endpoint
 or at the default endpoint. It also checks whether a usable systemd user manager
@@ -62,7 +62,7 @@ succeeds, setup offers only unrestricted networking:
 - it saves the local engine as the launch endpoint;
 - it skips the endpoint question.
 
-A saved offline or provider mode is never changed silently: setup states that
+A saved restricted mode is never changed silently: setup states that
 it cannot be kept and asks for the same confirmation. Declining ends setup
 without changes. To keep a restricted mode, make a service available first,
 then rerun setup:
@@ -130,8 +130,14 @@ tell your credentials from attacker-supplied ones, so a prompt-injected agent ca
 send workspace data to an allowed host with a foreign API key or account. Answering
 `no` returns to the network-mode question; no other mode is chosen for you. The
 acknowledgement is required on every setup run that selects provider mode and
-is not saved. Only offline mode removes this channel; see
-[Residual exfiltration](network-contract.md#residual-exfiltration-to-allowed-services).
+is not saved. Mirror and offline modes omit provider CONNECT. See the
+[network contract](network-contract.md#limits).
+
+Selecting mirror mode requires acknowledgement that approved upstreams can see
+request paths and timing. Choosing no returns to the network question. Setup
+skips provider authentication and prepares a private egress runtime and immutable
+proxy image for the read-only mirror. Provider mode can use the same dependency
+routes alongside approved CONNECT traffic.
 
 The candidate image and protected release must both implement
 `tls-clienthello-sni-v2`; missing/old enforcement identity fails readiness before
@@ -188,8 +194,11 @@ Only a complete passing result is published atomically under the release's
 private `qualification/` directory. A failed or interrupted candidate keeps the
 previous release selected. Authentication remains a separate status.
 
-Existing managed installations must rerun setup. Manually prepared installations
-can invoke `--container-qualify` alone with their existing explicit environment
+Existing managed restricted installations must rerun setup and approve the
+prepared image refresh for `sandbox-ref-37`. The current guard revision
+`abi3-seccomp-mux-v2` and mux protocol 2 require matching relay and proxy code.
+Manually prepared installations can invoke `--container-qualify` after
+refreshing those components, with their explicit environment
 configuration; this command never starts an ordinary Pi session or grants
 maintenance. Help and unrestricted launches do not require a report.
 
@@ -266,15 +275,16 @@ installed inputs, the smoke check stops with the stale-image message, and a
 rerun with refresh rebuilds through the wrapper. `.version` is installed with
 the release because the profile lists it in `install.files`.
 
-Every mode needs a runtime image; restricted modes also need the static guard
-and its digest manifest. Provider additionally needs the immutable proxy image,
-selected policy and private egress runtime directory. Setup reuses inspected
+Every mode needs a runtime image. Restricted modes also need the static guard
+and its digest manifest. Mirror and provider modes also need the immutable
+proxy image and private egress runtime directory. Provider mode needs a
+selected provider policy. Setup reuses inspected
 artifacts when suitable and prepares missing ones from the existing recipes.
 Compiler tools are installed only in the pinned toolchain image. Compilation
 uses that immutable image without networking. Failed recipe/package acquisition
 does not change pins automatically; resolve the reported maintenance stage and
-rerun. Unrestricted mode skips the guard/toolchain/proxy, and offline skips the
-provider proxy/authentication.
+rerun. Unrestricted mode skips the guard and proxy preparation. Offline skips
+the proxy and authentication.
 
 Every mode also gets the session container engine image
 (`localhost/pi-container-engine:latest`), which sessions run when the toolchain
@@ -291,6 +301,64 @@ nested containers get their own host name. The profile is written to
 `launcher/engine/seccomp.json` in the release, and its SHA-256 is saved with
 the engine image ID in schema 3 preferences; a changed host default therefore
 gives a new profile and a new qualification identity.
+
+### Dependency mirror profiles
+
+Use the managed host command `pi-container --container-mirror` with
+`list`, `add <name|profile.json>`, `remove <name>` or `verify [<name>]`.
+Verification probes each upstream over verified HTTPS. The protected shared
+library is `${XDG_DATA_HOME:-$HOME/.local/share}/sandbox-mirrors` inside the
+machine that runs the wrapper. Catalog names come from
+`setup/mirror-catalog/`, including `rocky9` and the release-specific
+`al2023`.
+
+Operator JSON profiles contain schema `1`, a name, a revision, a Boolean
+`default` and an `upstreams` array. Each upstream declares an `id`, an
+`ecosystem` and an HTTPS `base_url` directory prefix. A LAN upstream declares
+its permitted `addresses`. An upstream with split metadata and packages can
+add multiple HTTPS `artifact_bases`, each with its own address scope. Go
+upstreams that can fetch modules on demand declare their approved
+`module_prefixes`. Profiles describe routes and carry no credentials.
+
+On Linux and WSL, import from protected native paths outside the workspace,
+widened worktree and state mounts. On Windows, import a regular file on a
+mounted local drive outside those mounts and the Windows entry directory.
+The Windows entry sends the drive path to Podman Machine and saves the
+validated profile in the protected native library. For example, from a
+project outside the Pi checkout:
+
+```powershell
+pi-container.ps1 --container-mirror add 'C:\sandbox-profiles\project-deps.json'
+pi-container.ps1 --container-mirror list
+```
+
+In mirror and provider sessions, installed defaults are active. Add other
+installed profiles by name using `.sandbox-mirrors.json` with a single
+`profiles` array, or through an eligible default toolchain's `registries`
+array in its schema 2 recipe. The launcher snapshots the selections before
+start and prints active profile names and revisions.
+
+The launcher sets `MAVEN_ARGS`, `PIP_INDEX_URL`, `npm_config_registry` and
+`GOPROXY` when their ecosystems have active routes. With an active Cargo
+route, use `cargo --config /opt/sandbox-egress/client/cargo.toml`.
+For DNF, configure a repository with the local mirror URL as
+`baseurl`, set `gpgcheck=1` and use a trusted distribution or operator key.
+Use `repo_gpgcheck=1` when the repository publishes signed metadata.
+
+```ini
+[scenario-rocky]
+name=Rocky Linux 9 BaseOS through the dependency mirror
+baseurl=http://127.0.0.1:18081/mirror/rocky9/baseos/
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-Rocky-9
+```
+
+Select that repository explicitly when refreshing metadata or installing a
+package. To reach the same endpoint from a nested container or build, use
+`--network=host` with the private session engine and a registered image.
+That joins the session's network namespace. For a split RPM repository such
+as Amazon Linux 2023, append the complete upstream base path from the catalog
+to the local route so relative artifact links resolve through the mirror.
 
 ## Managed installation and launch
 
@@ -480,8 +548,8 @@ Setup then works as on Linux:
   the state go to the distribution's native storage, at the default paths
   above;
 - setup finds the machine's own service at
-  `/run/user/<uid>/podman/podman.sock`, so it offers provider, offline and
-  unrestricted networking, with provider and the `anthropic` method as the
+  `/run/user/<uid>/podman/podman.sock`, so it offers provider, offline, mirror
+  and unrestricted networking, with provider and the `anthropic` method as the
   default (see [Choices and preparation](#choices-and-preparation));
 - host CA trust offers the machine's system bundle. On a network that
   intercepts TLS, that bundle contains the interception CA only after
@@ -512,7 +580,7 @@ and CA settings, without credentials in its environment or a model request. It
 checks the Pi executable and that `PI_CONTAINER_CONFIG_DIR` names a writable
 configuration directory (`/pi-home/.pi`) in the session; restricted smoke also exercises enforced Unix
 socket denial, direct egress denial, own-loopback/pair compatibility and, for
-provider mode, the confined proxy deny path. ABI query success alone is not
+mirror and provider modes, the confined egress deny path. ABI query success alone is not
 accepted. Failure prevents activation and returns nonzero.
 
 Completion distinguishes:
@@ -520,7 +588,7 @@ Completion distinguishes:
 | Result | Meaning |
 | --- | --- |
 | `Sandbox: ready`, authentication pending | Installation/smoke passed; login/key configuration still needs user action. Setup returns zero. |
-| `Sandbox: ready`, authentication not applicable | Offline sandbox is usable without provider authentication. |
+| `Sandbox: ready`, authentication not applicable | Offline or mirror sandbox is usable without provider authentication. |
 | setup incomplete | A prerequisite/preparation/smoke step failed. Setup returns nonzero and leaves the last activated release selected. |
 
 Pi's four profiles use API keys, so setup always finishes provider mode

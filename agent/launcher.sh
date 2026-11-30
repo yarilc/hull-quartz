@@ -27,7 +27,7 @@ AGENT_CREDENTIALS=(anthropic-api=ANTHROPIC_API_KEY openai-api=OPENAI_API_KEY gem
 AGENT_POLICY_HOSTS=("anthropic-api=api.anthropic.com" "openai-api=api.openai.com"
     "gemini-api=generativelanguage.googleapis.com" "openrouter-api=openrouter.ai")
 AGENT_SESSION_ENV=()
-# Pi's optional traffic stays off in offline and provider sessions. The core sets
+# Pi's optional traffic stays off in restricted sessions. The core sets
 # these after toolchain and forwarded variables and reserves them in those modes.
 AGENT_RESTRICTED_ENV=(PI_OFFLINE=1 PI_SKIP_VERSION_CHECK=1 PI_TELEMETRY=0)
 AGENT_PROVIDER_ENV=()
@@ -67,6 +67,7 @@ agent_build_args() {
     version=${version//[[:space:]]/}
     [[ -n "$version" ]] || { printf '%s: .version is missing or empty\n' "$AGENT_NAME" >&2; return 1; }
     agent_build_args=("PI_VERSION=$version")
+    agent_build_inputs=(network/revisions.py)
 }
 
 # Pi runs its tools without approval prompts: there is nothing to bypass.
@@ -90,6 +91,7 @@ agent_help() {
     printf '                          anthropic-api, openai-api, gemini-api or openrouter-api\n'
     printf '                          respectively, or to unrestricted sessions when\n'
     printf '                          PI_CONTAINER_ENV_VARS lists them\n'
-    printf '\nOffline and provider sessions set PI_OFFLINE=1, PI_SKIP_VERSION_CHECK=1 and\n'
+    printf '  Mirror mode forwards no provider API key by default.\n'
+    printf '\nRestricted sessions set PI_OFFLINE=1, PI_SKIP_VERSION_CHECK=1 and\n'
     printf 'PI_TELEMETRY=0; forwarded variables and Pi settings cannot override them.\n'
 }

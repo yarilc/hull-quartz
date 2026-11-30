@@ -25,7 +25,7 @@ from test_launcher import build_inputs_hash, synthetic_install  # noqa: E402
 EXEC = '/usr/local/bin/pi'
 RELAY = ['/usr/bin/python3', '-I', '/opt/sandbox-egress/relay.py']
 VERSION = (ROOT / '.version').read_text().splitlines()[0].strip()
-LABEL_HASH = build_inputs_hash(ROOT, ('.version',))
+LABEL_HASH = build_inputs_hash(ROOT, ('.version', 'network/revisions.py'))
 NOTICE = 'PI_CONTAINER_YOLO has no effect: Pi has no tool-approval layer'
 TRUE = ('1', 'true', 'TrUe', 'yes', 'YES')
 FALSE = ('', '0', 'false', 'FaLsE', 'no', 'nO')
@@ -234,9 +234,24 @@ class WrapperTests(unittest.TestCase):
         self.assertNotIn('OPENAI_API_KEY', environment)
         self.assertFalse(any(value in ' '.join(create) for value in keys.values()))
 
+    def test_revision_input_change_requires_runtime_image_rebuild(self):
+        wrapper = synthetic_install(self.base, ROOT, WRAPPER.name)
+        shutil.copyfile(ROOT / '.version', wrapper.parent / '.version')
+        result = self.run_wrapper('-p', 'x', wrapper=wrapper)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+        revisions = wrapper.parent / 'network/revisions.py'
+        with revisions.open('a') as file:
+            file.write('\n# Different runtime input\n')
+        result = self.run_wrapper('-p', 'x', wrapper=wrapper)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn('is stale for the current build inputs', result.stderr)
+        self.assertIn('--container-build', result.stderr)
+        self.assertFalse(any(call[0] in ('create', 'build', 'pull') for call in self.calls()))
+
 
 class RestrictedTests(WrapperTests):
-    """Offline and provider sessions through a synthetic installation (argument instrumentation only)."""
+    """Restricted sessions through a synthetic installation (argument instrumentation only)."""
     def setUp(self):
         super().setUp()
         self.wrapper = synthetic_install(self.base, ROOT, WRAPPER.name)
@@ -261,10 +276,19 @@ class RestrictedTests(WrapperTests):
                                 PI_CONTAINER_NETWORK_RUNTIME_DIR=str(self.runtime),
                                 PI_CONTAINER_EGRESS_IMAGE='sha256:' + 'e' * 64, **(self.restricted | env))
 
+    def run_mirror(self, *args, **env):
+        return self.run_wrapper(*args, wrapper=self.wrapper, PI_CONTAINER_NETWORK='mirror',
+                                PI_CONTAINER_NETWORK_RUNTIME_DIR=str(self.runtime),
+                                PI_CONTAINER_EGRESS_IMAGE='sha256:' + 'e' * 64, **(self.restricted | env))
+
     def tail(self, create):
-        """The application after the guard's mode separator and, in provider mode, the relay."""
+        """The application after the guard's mode separator and any relay arguments."""
         command = create[create.index('--') + 1:]
-        return command[len(RELAY):] if command[:len(RELAY)] == RELAY else command
+        if command[:len(RELAY)] == RELAY:
+            command = command[len(RELAY):]
+            if command[:1] in (['--mirror-only'], ['--mirror-with-provider']):
+                return command[1:]
+        return command
 
     def test_restricted_application_and_settings(self):
         for run in (self.run_offline, self.run_provider):
@@ -301,6 +325,24 @@ class RestrictedTests(WrapperTests):
         environment = self.environment(create)
         for name in KEYS.values():
             self.assertNotIn(name, environment)
+        self.assertFalse(any(value in ' '.join(create) for value in self.keys.values()))
+
+    def test_mirror_keeps_pi_settings_and_native_arguments(self):
+        names = 'HTTPS_PROXY SSL_CERT_FILE PI_OFFLINE PI_SKIP_VERSION_CHECK PI_TELEMETRY'
+        result = self.run_mirror('-p', 'hello world', '', PI_CONTAINER_ENV_VARS=names,
+                                 HTTPS_PROXY='http://host.example.test:8080', SSL_CERT_FILE='/host/ca.pem',
+                                 PI_OFFLINE='0', PI_SKIP_VERSION_CHECK='0', PI_TELEMETRY='1')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('network mode=mirror', result.stderr)
+        create = self.agent_create()
+        self.assertEqual(create[create.index('--') + 1:], [*RELAY, '--mirror-only', EXEC, '-p', 'hello world', ''])
+        environment = self.environment(create)
+        for setting in RESTRICTED:
+            name = setting.split('=')[0]
+            self.assertEqual([entry for entry in environment if entry.split('=')[0] == name], [setting])
+            self.assertIn(f'skipping {name}', result.stderr)
+        forwarded = {entry.split('=')[0] for entry in environment}
+        self.assertTrue(forwarded.isdisjoint((*KEYS.values(), 'HTTPS_PROXY', 'SSL_CERT_FILE')))
         self.assertFalse(any(value in ' '.join(create) for value in self.keys.values()))
 
     def test_provider_key_per_profile(self):
@@ -342,6 +384,7 @@ class RestrictedTests(WrapperTests):
     test_npm_cache_below_an_isolated_home = None
     test_pi_version_from_the_installation = None
     test_unrestricted_sessions_get_no_restricted_settings_or_unlisted_keys = None
+    test_revision_input_change_requires_runtime_image_rebuild = None
 
 
 if __name__ == '__main__':

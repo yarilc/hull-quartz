@@ -9,6 +9,7 @@ module-level setup checks live in the shared tests/test_setup.py.
 import json
 import os
 from pathlib import Path
+import socket
 import shutil
 import subprocess
 import sys
@@ -97,7 +98,9 @@ class SetupWrapperTests(unittest.TestCase):
                   ('Network mode', value['network'])]
         if value['network'] == 'provider':
             result += [('Acknowledge that allowed provider hosts', 'yes')]
-        if value['network'] != 'offline' and PROFILE.auth:
+        if value['network'] == 'mirror':
+            result += [('Acknowledge that approved mirror upstreams', 'yes')]
+        if value['network'] in ('provider', 'unrestricted') and PROFILE.auth:
             result += [('Authentication method', value['auth'])]
         result += [('State mode', 'isolated'), ('Private isolated state directory', str(self.base / 'state'))]
         if PROFILE.approval_bypass_env:
@@ -106,7 +109,7 @@ class SetupWrapperTests(unittest.TestCase):
                    ('Agent CPU limit', ''), ('Agent process limit', ''), ('Session lifetime in seconds', ''),
                    ('Trust a host CA bundle', 'no'),
                    ('Managed launch command path', value['command']), ('Podman launch endpoint', value['endpoint'])]
-        if value['network'] == 'provider':
+        if value['network'] in ('mirror', 'provider'):
             result += [('Private native egress runtime directory', str(self.base / 'egress'))]
         return result
 
@@ -252,6 +255,38 @@ class SetupWrapperTests(unittest.TestCase):
         self.assertFalse(self.calls())
         self.assertEqual(list(self.home.iterdir()), [])
 
+    def test_mirror_questionnaire_requires_acknowledgement_and_skips_authentication(self):
+        socket_path = str(self.base / 'podman.sock')
+        service = socket.socket(socket.AF_UNIX)
+        self.addCleanup(service.close)
+        service.bind(socket_path)
+        endpoint = 'unix://' + socket_path
+        env = self.env | {'SETUP_TEST_MISSING': '1', 'SETUP_TEST_SOCKET': socket_path, 'CONTAINER_HOST': endpoint}
+        command = ['bash', str(WRAPPER), '--container-setup']
+        answers = self.answers(network='mirror', endpoint=endpoint)
+        code, output = pty_run(command, env, self.workspace, answers + [
+            ('Refresh prepared images', 'no'), ('Apply this installation', 'no'),
+        ])
+        self.assertEqual(code, 1, output)
+        self.assertIn('Approved dependency upstreams can see the request paths and timing', output)
+        self.assertIn('network: mirror', output)
+        self.assertIn('Private native egress runtime directory', output)
+        self.assertIn('cancelled before', output)
+        self.assertNotIn('Authentication method', output)
+        self.assertFalse(Path(self.value['installation']).exists())
+
+        # Send EOF at the next question so cancellation needs no signal race.
+        code, output = pty_run(command, env, self.workspace, answers[:2] + [
+            ('Acknowledge that approved mirror upstreams', 'no'), ('Network mode', '\x04'),
+        ])
+        self.assertEqual(code, 130, output)
+        self.assertIn('Mirror mode not acknowledged; choose the network mode again.', output)
+        self.assertNotIn('Private native egress runtime directory', output)
+        self.assertNotIn('Authentication method', output)
+        self.assertFalse(Path(self.value['installation']).exists())
+        self.assertFalse((self.base / 'state').exists())
+        self.assertFalse(any(call['args'][0] in ('build', 'pull', 'tag') for call in self.calls()))
+
     def test_managed_real_wrapper_admits_saved_modes_and_preserves_network_overrides(self):
         release = self.release()
         initial = json.loads((release / 'setup.json').read_text())
@@ -276,8 +311,8 @@ class SetupWrapperTests(unittest.TestCase):
         # the shared helper validates the installation later.
         (release / 'network/bin').mkdir(mode=0o700, exist_ok=True)
         (release / 'network/bin/guard.sha256').write_text('c' * 64 + '\n')
-        for mode in ('offline', 'provider', 'unrestricted'):
-            saved = self.value | {'network': mode, 'auth': 'none' if mode == 'offline' else PROVIDER_METHOD,
+        for mode in ('offline', 'mirror', 'provider', 'unrestricted'):
+            saved = self.value | {'network': mode, 'auth': 'none' if mode in ('offline', 'mirror') else PROVIDER_METHOD,
                                  'endpoint': 'default' if mode != 'unrestricted' else 'local',
                                  'state_dir': str(self.base / 'state'),
                                  'runtime_dir': str(self.base / 'egress'),
@@ -294,12 +329,12 @@ class SetupWrapperTests(unittest.TestCase):
                     self.assertEqual(result.returncode, 1, result.stderr)
                     self.assertEqual(result.stdout, '')
                     # The empty override selects the provider default, never the saved mode;
-                    # a saved offline mode has no provider settings, so that needs setup.
-                    if override == '' and mode == 'offline':
+                    # Saved offline and mirror modes have no provider settings.
+                    if override == '' and mode in ('offline', 'mirror'):
                         self.assertIn('setup required: provider sessions', result.stderr)
                         self.assertFalse(self.calls())
                     elif override == 'invalid':
-                        self.assertIn('must be offline, provider, or unrestricted', result.stderr)
+                        self.assertIn('must be offline, mirror, provider, or unrestricted', result.stderr)
                         self.assertFalse(self.calls())
                     else:
                         # Deliberately fail the first engine query: reaching it

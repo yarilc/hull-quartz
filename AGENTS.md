@@ -28,8 +28,9 @@ English. Communicate with the user in the language and style the user asks for.
   document this, and never work around it here.
 - `Containerfile` and `.containerignore` define the Pi image (digest-pinned
   base, common toolset with the Podman client, Pi from `.version`, pinned
-  OpenSpec) and its five-file build context
-  (including `network/relay.py` and `network/mux.py`).
+  OpenSpec) and its six-file build context, including `network/relay.py`,
+  `network/mux.py` and `network/revisions.py`. The Pi build hook adds the
+  revision module to the staleness hash.
 - `tests/test_image_pins.py` rejects floating image inputs and a `.version`
   that differs from the policy's `tested.cli`.
 - `agent/profile.json` and `agent/policies/default.json` hold every Pi-specific
@@ -45,9 +46,10 @@ English. Communicate with the user in the language and style the user asks for.
   `test_tls_client_hello.py`, `test_tls_proxy.py`, `test_platform.py`,
   `test_qualification.py`, `test_guard.py`, `test_session.py`,
   `test_network_feasibility.py`, `test_toolchains.py`, `test_engine.py`,
-  `test_windows_bootstrap.py`, `test_windows_enter.py`, `guard_terminal_probe.py`,
+  `test_windows_bootstrap.py`, `test_windows_enter.py`, `test_dependency_mirror.py`,
+  `test_mirror_profiles.py`, `guard_terminal_probe.py`,
   `windows/shim_tests.ps1` and their fixtures) are copied unchanged from
-  `sandbox-container` at tag `sandbox-ref-36`. Never edit them here, and never
+  `sandbox-container` at tag `sandbox-ref-37`. Never edit them here, and never
   add a profile identifier (`pi-container`, `anthropic`, `openai`, `gemini`,
   `openrouter`) to them; fix a defect in `sandbox-container` first, then copy the
   files again and update `tests/test_reference_copy.py`.
@@ -57,6 +59,10 @@ English. Communicate with the user in the language and style the user asks for.
   (`localhost/pi-container-engine:latest`) started for sessions when the library
   holds at least one image toolchain; the launcher owns only its dispatch, mount,
   engine lifecycle and environment.
+- The shared `setup/mirrors.py` manages the protected dependency mirror library.
+  Mirror and provider sessions snapshot approved profiles before startup.
+  Workspace `.sandbox-mirrors.json` and default toolchain `registries` select
+  names from that library. The shared relay and proxy carry the read-only requests.
 - `README.md` documents setup, usage and security; `SECURITY.md`,
   `CONTRIBUTING.md` and `CHANGELOG.md` complement it.
 - `openspec/specs/` contains current behavior contracts; `openspec/changes/`
@@ -218,7 +224,9 @@ changes.
 - An unset or empty `PI_CONTAINER_NETWORK` selects `provider`, which needs the
   provider settings or stops with setup guidance; never fall
   back to unrestricted networking after a restricted failure. Restricted modes
-  forward no host proxy or CA variables, only the network profile's key, and set
+  forward no inherited host proxy or CA variables, and automatically forward
+  only the selected key in provider mode. Mirror upstreams receive no client
+  credentials. Restricted sessions set
   `PI_OFFLINE=1`, `PI_SKIP_VERSION_CHECK=1` and `PI_TELEMETRY=0` after
   forwarding.
 - Host Podman delegation is removed in every mode: exact `PI_CONTAINER_PODMAN=1`
