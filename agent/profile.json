@@ -6,7 +6,7 @@
   "env_prefix": "HULL_QUARTZ",
   "label_namespace": "io.hull-quartz",
   "identifiers": ["hull-quartz", "hull_quartz", "anthropic", "openai", "openrouter", "opencode"],
-  "harness": {"name": "Pi Coding Agent", "vendor": "Earendil Works"},
+  "harness": {"name": "Pi Coding Agent", "vendor": "Earendil Inc."},
   "images": {
     "agent": "localhost/hull-quartz",
     "proxy": "localhost/hull-quartz-egress",
