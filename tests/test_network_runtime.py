@@ -213,7 +213,7 @@ class NetworkRuntime(unittest.TestCase):
                     '--entrypoint', 'openssl', IMAGE, 'req', '-x509', '-newkey', 'rsa:2048',
                     '-nodes', '-days', '1', '-subj', '/CN=localhost.localdomain', '-addext',
                     'subjectAltName=DNS:localhost.localdomain,DNS:alternate.test,DNS:api.anthropic.com,DNS:api.openai.com,'
-                    'DNS:generativelanguage.googleapis.com,DNS:openrouter.ai,DNS:pi.dev,DNS:registry.npmjs.org',
+                    'DNS:openrouter.ai,DNS:opencode.ai,DNS:pi.dev,DNS:registry.npmjs.org',
                     # Strict TLS clients reject a CA certificate used as the server certificate.
                     '-addext', 'basicConstraints=critical,CA:FALSE', '-addext', 'extendedKeyUsage=serverAuth',
                     '-keyout', '/fixture/key.pem',
@@ -229,7 +229,7 @@ class NetworkRuntime(unittest.TestCase):
         value = json.loads((ROOT / 'agent/policies/default.json').read_text())
         value['profiles']['controlled-test'] = {'authentication': 'custom', 'disable_optional_traffic': True,
             'destinations': [{'host': 'localhost.localdomain', 'port': 8443, 'addresses': ['127.0.0.1', '::1']}]}
-        for name in ('anthropic-api', 'openai-api', 'gemini-api', 'openrouter-api'):
+        for name in ('anthropic-api', 'openai-api', 'openrouter-api', 'opencode-zen'):
             profile = json.loads(json.dumps(value['profiles'][name]))
             for destination in profile['destinations']:
                 destination['addresses'] = ['127.0.0.1']
@@ -257,17 +257,17 @@ class NetworkRuntime(unittest.TestCase):
         for profile, hosts in (('controlled-test', 'localhost.localdomain'),
                                ('controlled-anthropic-api', 'api.anthropic.com'),
                                ('controlled-openai-api', 'api.openai.com'),
-                               ('controlled-gemini-api', 'generativelanguage.googleapis.com'),
-                               ('controlled-openrouter-api', 'openrouter.ai')):
+                               ('controlled-openrouter-api', 'openrouter.ai'),
+                               ('controlled-opencode-zen', 'opencode.ai')):
             result = self.shell('python3 binding.py ' + hosts + '\n', **(environment | {
                 'PI_CONTAINER_NETWORK_PROFILE': profile}))
             self.assert_success(result)
             self.assertIn('tls-destination-binding-ok', result.stdout)
-        # Optional Pi hosts and other providers are policy denials, even
-        # though the fixture resolver and certificate would still serve them.
+        # Optional Pi hosts and other providers, Gemini included, are policy
+        # denials, even though the fixture resolver and certificate would still serve them.
         result = self.shell("""python3 - <<'PY'
 import socket
-for host in ('pi.dev', 'registry.npmjs.org', 'api.openai.com'):
+for host in ('pi.dev', 'registry.npmjs.org', 'api.openai.com', 'generativelanguage.googleapis.com'):
     connection = socket.create_connection(('127.0.0.1', 18080), 5)
     connection.sendall(('CONNECT ' + host + ':443 HTTP/1.1\\r\\n\\r\\n').encode())
     response = connection.recv(64)
@@ -347,14 +347,14 @@ sys.exit(37)
 
     def test_cli_credentials_and_optional_controls_both_state_modes(self):
         _, environment = self.provider_fixture()
-        keys = {'ANTHROPIC_API_KEY': 'synthetic-a', 'OPENAI_API_KEY': 'synthetic-o', 'GEMINI_API_KEY': 'synthetic-g',
-                'OPENROUTER_API_KEY': 'synthetic-r', 'GOOGLE_API_KEY': 'synthetic-old',
+        keys = {'ANTHROPIC_API_KEY': 'synthetic-a', 'OPENAI_API_KEY': 'synthetic-o', 'OPENROUTER_API_KEY': 'synthetic-r',
+                'OPENCODE_API_KEY': 'synthetic-z', 'GEMINI_API_KEY': 'synthetic-g', 'GOOGLE_API_KEY': 'synthetic-old',
                 'HTTPS_PROXY': 'http://host-proxy.invalid:3128', 'PI_OFFLINE': '0'}
         protected = 'test "$PI_OFFLINE" = 1; test "$PI_SKIP_VERSION_CHECK" = 1; test "$PI_TELEMETRY" = 0; test "$PI_CONTAINER_CONFIG_DIR" = /pi-home/.pi'
         for state in ('', self.env['PI_CONTAINER_STATE_DIR']):
             for profile, credential in (('controlled-test', None), ('anthropic-api', 'ANTHROPIC_API_KEY'),
-                                        ('openai-api', 'OPENAI_API_KEY'), ('gemini-api', 'GEMINI_API_KEY'),
-                                        ('openrouter-api', 'OPENROUTER_API_KEY')):
+                                        ('openai-api', 'OPENAI_API_KEY'), ('openrouter-api', 'OPENROUTER_API_KEY'),
+                                        ('opencode-zen', 'OPENCODE_API_KEY')):
                 with self.subTest(state=state, profile=profile):
                     checks = [f'test "${{{name}}}" = {value}' if name == credential else f'test -z "${{{name}+x}}"'
                               for name, value in keys.items() if name not in ('HTTPS_PROXY', 'PI_OFFLINE')]

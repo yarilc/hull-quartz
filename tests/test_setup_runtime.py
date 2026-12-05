@@ -123,7 +123,7 @@ class SetupRuntime(unittest.TestCase):
                        self.env, self.workspace, answers, timeout=180)
 
     def check_managed_provider_bootstrap(self, release, launch_env, ca_digest):
-        profile = REAL_PROFILE.policy_profile('gemini')
+        profile = REAL_PROFILE.policy_profile('opencode-zen')
         api_env = launch_env | {REAL_PROFILE.env('NETWORK_PROFILE'): profile}
         report_dir = release / 'qualification'
         before = {path: path.read_bytes() for path in report_dir.glob('*.json')}
@@ -338,23 +338,24 @@ class SetupRuntime(unittest.TestCase):
         self.assertIn(VERSION, result.stdout)
         self.assertIn('network mode=mirror', result.stderr)
 
-    def test_provider_gemini_transcript(self):
-        # Operator-style provider run with the gemini method and no key set.
-        code, output = self.setup_run('provider', method='gemini')
+    def test_provider_opencode_zen_transcript(self):
+        # Operator-style provider run with the opencode-zen method and no key set.
+        code, output = self.setup_run('provider', method='opencode-zen')
         self.assertEqual(code, 0, output)
-        for host in ('api.anthropic.com', 'api.openai.com', 'generativelanguage.googleapis.com', 'openrouter.ai'):
+        for host in ('api.anthropic.com', 'api.openai.com', 'openrouter.ai', 'opencode.ai'):
             self.assertIn(host, output)
         self.assertIn('Acknowledge that allowed provider hosts', output)
         self.assertIn('maintenance', output)
         self.assertIn('Sandbox: ready', output)
         self.assertIn('Authentication: pending', output)
-        self.assertIn('GEMINI_API_KEY', output)
+        self.assertIn('OPENCODE_API_KEY', output)
+        self.assertNotIn('generativelanguage.googleapis.com', output)
         self.assertNotIn('PI_CONTAINER_YOLO', output)
         release = (self.root / 'current').resolve()
         saved = json.loads((release / 'setup.json').read_text())
         self.tags.add(saved['image'])
         self.assertEqual(saved['network'], 'provider')
-        self.assertEqual(saved['auth'], 'gemini')
+        self.assertEqual(saved['auth'], 'opencode-zen')
         result = subprocess.run([str(self.command), '--version'], cwd=self.workspace,
                                 env={'PATH': self.env['PATH'], 'HOME': self.env['HOME']},
                                 stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)

@@ -36,7 +36,8 @@ English. Communicate with the user in the language and style the user asks for.
   that differs from the policy's `tested.cli`.
 - `agent/profile.json` and `agent/policies/default.json` hold every Pi-specific
   value used by the shared network code (identity, images, state layout and the
-  four provider profiles). Restricted preparation, proxy lifecycle and restricted
+  four provider profiles, the same methods as OpenCode: `anthropic-api`,
+  `openai-api`, `openrouter-api` and `opencode-zen`). Restricted preparation, proxy lifecycle and restricted
   container arguments come from `network/session.py` (`prepare`, `start`,
   `agent-args`, `stop`); never re-implement them inline.
 - `launcher/` (including `launcher/engine/`, `launcher/macos/` and `launcher/windows/`),
@@ -49,9 +50,9 @@ English. Communicate with the user in the language and style the user asks for.
   `test_windows_bootstrap.py`, `test_windows_enter.py`, `test_dependency_mirror.py`,
   `test_mirror_profiles.py`, `guard_terminal_probe.py`,
   `windows/shim_tests.ps1` and their fixtures) are copied unchanged from
-  `sandbox-container` at tag `sandbox-ref-57`. Never edit them here, and never
-  add a profile identifier (`pi-container`, `anthropic`, `openai`, `gemini`,
-  `openrouter`) to them; fix a defect in `sandbox-container` first, then copy the
+  `sandbox-container` at tag `sandbox-ref-59`. Never edit them here, and never
+  add a profile identifier (`pi-container`, `anthropic`, `openai`, `openrouter`,
+  `opencode`) to them; fix a defect in `sandbox-container` first, then copy the
   files again and update `tests/test_reference_copy.py`.
 - The shared `setup/toolchains.py` and `setup/engine.py` manage the operator
   toolchain library (including the `.images` store), mounted

@@ -428,7 +428,7 @@ grep -E '^(CapInh|CapPrm|CapEff|CapBnd|CapAmb|NoNewPrivs):' /proc/self/status
 for file in memory.max pids.max cpu.max; do printf '%s=%s\\n' "$file" "$(cat /sys/fs/cgroup/$file 2>/dev/null || echo max)"; done
 grep '^Max processes' /proc/self/limits
 '''
-        cases = (({}, ('4294967296', '512', '200000 100000')),
+        cases = (({}, ('6442450944', '1024', '400000 100000')),
                  ({'PI_CONTAINER_MEMORY_LIMIT': '1536m', 'PI_CONTAINER_CPU_LIMIT': '1.5',
                    'PI_CONTAINER_PIDS_LIMIT': '256'}, ('1610612736', '256', '150000 100000')))
         for env, (memory, pids, cpu) in cases:
@@ -577,17 +577,17 @@ setTimeout(()=>{ kids.forEach(k=>{ try{k.kill()}catch(e){} }); console.log(refus
         container = json.loads(details.stdout)[0]
         config = container['HostConfig']
         self.assertTrue(config['ReadonlyRootfs'])
-        self.assertEqual(config['Memory'], 4 * 1024**3 if 'memory' in controllers else 0)
-        self.assertEqual(config['NanoCpus'], 2 * 10**9 if 'cpu' in controllers else 0)
+        self.assertEqual(config['Memory'], 6 * 1024**3 if 'memory' in controllers else 0)
+        self.assertEqual(config['NanoCpus'], 4 * 10**9 if 'cpu' in controllers else 0)
         if mechanism == 'cgroup':
-            self.assertEqual(config['PidsLimit'], 512)
+            self.assertEqual(config['PidsLimit'], 1024)
         else:
             self.assertIn(config['PidsLimit'], (0, -1))
             if mechanism == 'rlimit':
                 for entry in config.get('Ulimits') or ():
                     if entry.get('Name') == 'RLIMIT_NPROC':
-                        self.assertGreater(entry['Soft'], 512)
-                        self.assertGreater(entry['Hard'], 512)
+                        self.assertGreater(entry['Soft'], 1024)
+                        self.assertGreater(entry['Hard'], 1024)
         self.assertFalse(config.get('CapAdd'))
         self.assertIn('no-new-privileges', config['SecurityOpt'])
         self.assertEqual(container['Config']['User'], f'{os.getuid()}:{os.getgid()}')
@@ -733,8 +733,8 @@ class SessionEngineTests(unittest.TestCase):
         self.addCleanup(subprocess.run, [sys.executable, '-I', str(ROOT / 'setup/toolchains.py'), 'remove', name],
                         env=self.env, cwd=self.project, capture_output=True, timeout=300)
 
-    def shell(self, script, timeout=180):
-        return subprocess.run(['bash', str(WRAPPER), '--container-shell'], cwd=self.project, env=self.env,
+    def shell(self, script, timeout=180, **overrides):
+        return subprocess.run(['bash', str(WRAPPER), '--container-shell'], cwd=self.project, env=self.env | overrides,
                               input='set -Eeuo pipefail\n' + script, text=True, capture_output=True, timeout=timeout)
 
     def assert_success(self, result):
@@ -790,9 +790,10 @@ echo ENGINE_SESSION_OK
         start_crowd(self, self.env, 520)
         result = self.shell('test "$(grep "^Max processes" /proc/self/limits | tr -s " " | cut -d" " -f3,4)" = "512 512"\n'
                             'podman run --rm --network=none localhost/sandbox-test-sample:1 true\n'
-                            'echo NESTED_BESIDE_CROWD_OK\n')
+                            'echo NESTED_BESIDE_CROWD_OK\n', PI_CONTAINER_PIDS_LIMIT='512')
         self.assert_success(result)
         self.assertIn('NESTED_BESIDE_CROWD_OK', result.stdout)
+        self.assertIn('container engine process budget enforced through the process rlimit (460 tasks', result.stderr)
         self.assertEqual(self.engines(), [])
 
     def test_no_engine_without_library_images(self):

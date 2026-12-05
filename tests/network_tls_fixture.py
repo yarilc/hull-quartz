@@ -16,7 +16,7 @@ import proxy
 # A deterministic test resolver supplies only the policy's explicit loopback
 # exception. Production proxy resolution/address validation still runs in full.
 # Provider hosts, including denied optional ones, resolve to the local fixture.
-PROVIDER_HOSTS = ('api.anthropic.com', 'api.openai.com', 'generativelanguage.googleapis.com', 'openrouter.ai',
+PROVIDER_HOSTS = ('api.anthropic.com', 'api.openai.com', 'openrouter.ai', 'opencode.ai',
                   'pi.dev', 'registry.npmjs.org')
 original_resolver = socket.getaddrinfo
 def fixture_resolver(host, port, *args, **kwargs):

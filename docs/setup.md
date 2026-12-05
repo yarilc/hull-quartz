@@ -1,7 +1,7 @@
 # Interactive sandbox setup
 
 The durable contract is [container-setup](../openspec/specs/container-setup/spec.md).
-It is copied unchanged from `sandbox-container` at tag `sandbox-ref-57`
+It is copied unchanged from `sandbox-container` at tag `sandbox-ref-59`
 (`setup/`); Pi values come from `agent/profile.json`. The archived change
 `openspec/changes/archive/<date>-add-container-setup/` retains the design, tasks
 and delta specifications.
@@ -16,13 +16,18 @@ available through `--container-help` without loading preferences or using Podman
 
 ## Choices and preparation
 
-Basic setup selects provider networking and defaults to `anthropic`, reusing
-a compatible saved method. It asks for resource budgets and CA trust and
+Basic setup uses provider networking and asks you to choose `anthropic`,
+`openai`, `openrouter` or `opencode-zen`, the same methods as OpenCode. On a
+fresh install, choose a provider explicitly. On rerun or after desktop
+recovery, Enter keeps a compatible saved method. Gemini is no longer a Pi
+method: setup stops with `Invalid network/authentication choice.` when the
+saved installation or desktop preferences name `gemini`, and changes nothing.
+Remove those preferences and set up again. Setup asks for resource budgets and CA trust and
 reuses the host CA selection when the desktop entry already collected it.
 Use `--container-advanced-setup` to choose another network mode, API method,
 state path, installation path, worktree scope or launch endpoint. The four
-methods select `anthropic-api`, `openai-api`, `gemini-api` or
-`openrouter-api` in the protected policy. Setup does not ask for API keys.
+methods select `anthropic-api`, `openai-api`, `openrouter-api` or
+`opencode-zen` in the protected policy. Setup does not ask for API keys.
 
 Pi 1.5.2 has no tool-approval layer: its tools run without prompts and the
 container is the only boundary. The permission-bypass question is kept so the
@@ -72,8 +77,8 @@ then rerun setup:
   service.
 
 After the worktree question, setup asks for the agent budgets and lifetime:
-`Agent memory limit` (default `4g`), `Agent CPU limit` (default `2`),
-`Agent process limit` (default `512`) and `Session lifetime in seconds, 0
+`Agent memory limit` (default `6g`), `Agent CPU limit` (default `4`),
+`Agent process limit` (default `1024`) and `Session lifetime in seconds, 0
 disables` (default `0`). Invalid answers are explained and asked again; `0`,
 `-1`, `max` and unitless memory are rejected, so a budget cannot be disabled.
 The setup plan lists the values. They are saved in schema 3 preferences and
@@ -124,7 +129,7 @@ services can still receive session data.
 
 Selecting provider mode prints a residual-exfiltration notice listing the hosts
 of each method (`anthropic: api.anthropic.com`; `openai: api.openai.com`;
-`gemini: generativelanguage.googleapis.com`; `openrouter: openrouter.ai`) and asks `Acknowledge that allowed provider hosts can
+`openrouter: openrouter.ai`; `opencode-zen: opencode.ai`) and asks `Acknowledge that allowed provider hosts can
 receive data sent with foreign credentials? (yes/no)`. Destination binding cannot
 tell your credentials from attacker-supplied ones, so a prompt-injected agent can
 send workspace data to an allowed host with a foreign API key or account. Answering
@@ -175,7 +180,7 @@ budget falls back to a per-session process rlimit at the saved value, set by
 the session's first process, when the engine kernel
 (`podman info --format '{{.Host.Kernel}}'`) is Linux 5.14 or later. The plan
 then prints
-`agent process budget enforced through the process rlimit (512 tasks of the session user, threads included)`,
+`agent process budget enforced through the process rlimit (1024 tasks of the session user, threads included)`,
 and the smoke compares the effective `Max processes` with the saved budget. On
 older or unrecognized kernels the plan line names the reason the fallback was
 not applied. Enforced budgets are still verified exactly, unenforced ones must
@@ -195,7 +200,7 @@ private `qualification/` directory. A failed or interrupted candidate keeps the
 previous release selected. Authentication remains a separate status.
 
 Existing managed restricted installations must rerun setup and approve the
-prepared image refresh for `sandbox-ref-57`. The current guard revision
+prepared image refresh for `sandbox-ref-59`. The current guard revision
 `abi3-seccomp-mux-v2` and mux protocol 2 require matching relay and proxy code.
 Manually prepared installations can invoke `--container-qualify` after
 refreshing those components, with their explicit environment
@@ -564,8 +569,8 @@ Completion distinguishes:
 
 Pi's four profiles use API keys, so setup always finishes provider mode
 with `Authentication pending` and names the variable to supply
-(`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` or
-`OPENROUTER_API_KEY`). Setup does not collect or save a key, and makes no model
+(`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY` or
+`OPENCODE_API_KEY`). Setup does not collect or save a key, and makes no model
 request. Provider launches forward only the key of the saved profile, by name;
 supply it through your normal private secret mechanism when launching. A key
 stored in `~/.pi/agent/auth.json` also works, because the profile restricts
