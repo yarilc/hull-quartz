@@ -40,7 +40,7 @@ class WrapperTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix='pi-wrapper-', dir=os.environ.get('SANDBOX_TEST_TMPDIR'))
         self.addCleanup(self.tmp.cleanup)
-        self.base = Path(self.tmp.name)
+        self.base = Path(self.tmp.name).resolve()
         self.bin = self.base / 'bin'
         self.bin.mkdir()
         podman = self.bin / 'podman'
@@ -263,7 +263,12 @@ class RestrictedTests(WrapperTests):
         self.runtime.mkdir(mode=0o700)
         self.keys = {name: 'host-' + name for name in KEYS.values()}
         self.restricted = {'FAKE_NETWORK': '1', 'FAKE_INFO': 'true linux true',
-                           'CONTAINER_HOST': 'unix:///run/service.sock', **self.keys}
+                           'CONTAINER_HOST': 'unix:///run/service.sock', **self.keys,
+                           'FAKE_PLATFORM': json.dumps({
+                               'arch': os.uname().machine, 'kernel': '6.6.87.2',
+                               'security': {'seccompEnabled': True, 'selinuxEnabled': False,
+                                            'apparmorEnabled': False},
+                           })}
 
     def run_offline(self, *args, **env):
         return self.run_wrapper(*args, wrapper=self.wrapper, PI_CONTAINER_NETWORK='offline',
@@ -369,7 +374,19 @@ class RestrictedTests(WrapperTests):
                 result = run('-p', 'x', PI_CONTAINER_YOLO='1')
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stderr.count(NOTICE), 1)
-        result = self.run_offline('--container-qualify-probe', PI_CONTAINER_YOLO='1')
+        for filename in ('qualification_probe.py', 'qualification_runtime.py'):
+            shutil.copyfile(ROOT / 'network' / filename, self.wrapper.parent / 'network' / filename)
+        phase = self.base / ('.pi-container-qualification-' + 'e' * 32 + '-test') / 'isolated'
+        project, home = phase / 'project', phase / 'home'
+        for directory in (phase.parent, phase, project, home):
+            directory.mkdir(mode=0o700)
+        request = phase / 'input.json'
+        request.write_text('{}')
+        request.chmod(0o600)
+        self.project = project
+        result = self.run_offline('--container-qualify-probe', PI_CONTAINER_YOLO='1',
+                                  PI_CONTAINER_STATE_DIR=str(phase / 'state'),
+                                  PI_CONTAINER_QUALIFICATION_INPUT=str(request), HOME=str(home))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.tail(self.agent_create()), ['/usr/bin/python3', '-I',
                                                           '/opt/sandbox-egress/qualification_probe.py', 'probe'])

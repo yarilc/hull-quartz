@@ -25,6 +25,7 @@ COMMAND = PROFILE.name
 CONFIG_HOME = PROFILE.config_home
 PROVIDER_METHOD = next(iter(PROFILE.auth), 'none')
 FAKE_PODMAN = FAKE_PODMAN_TEMPLATE.replace('@MAINTENANCE@', name('MAINTENANCE'))
+PTY_EOF = '\x04'
 # The checkout's own setup modules run in a separate process: this test process
 # has already imported the shared modules of the fixture profile.
 HARNESS = r'''
@@ -39,6 +40,29 @@ spec.loader.exec_module(setup)
 request = json.loads(sys.argv[2])
 if request['op'] == 'defaults':
     print(json.dumps(common.defaults(Path(request['installation']))))
+elif request['op'] == 'basic':
+    # Keep the questionnaire and release transaction while stubbing engine work.
+    setup.verify_socket = lambda *args: None
+    setup.verify_engine = lambda *args: None
+    setup.reverify_toolchains = lambda *args: None
+    if 'source' in request:
+        setup.SOURCE = Path(request['source'])
+    if 'ca_bundle' in request:
+        setup.system_ca_bundle = lambda: request['ca_bundle']
+    def prepare(value, previous, release, env, images, refresh, *args, **kwargs):
+        assert refresh and images['runtime']
+        if request.get('fail_refresh'):
+            assert previous
+            print('Injected refresh failure after selecting a candidate')
+            raise SystemExit(19)
+        value['proxy_image'] = 'a' * 64
+    def smoke(value, release, selinux):
+        assert common.load(release / 'setup.json') == value
+        if request.get('fail_smoke'):
+            raise setup.SetupError('synthetic candidate smoke failure')
+    setup.prepare_artifacts = prepare
+    setup.smoke = smoke
+    setup.main(advanced=False)
 else:
     value = request['value']
     install = Path(value['installation'])
@@ -98,7 +122,7 @@ class SetupWrapperTests(unittest.TestCase):
                   ('Network mode', value['network'])]
         if value['network'] == 'provider':
             result += [('Acknowledge that allowed provider hosts', 'yes')]
-        if value['network'] == 'mirror':
+        elif value['network'] == 'mirror':
             result += [('Acknowledge that approved mirror upstreams', 'yes')]
         if value['network'] in ('provider', 'unrestricted') and PROFILE.auth:
             result += [('Authentication method', value['auth'])]
@@ -115,15 +139,22 @@ class SetupWrapperTests(unittest.TestCase):
 
     def test_setup_entry_rejects_pipes_and_mixed_arguments_but_help_is_independent(self):
         for args in (['--container-setup'], ['--container-setup', '--version'],
-                     ['--container-shell', '--container-setup']):
-            result = subprocess.run(['bash', str(WRAPPER), *args],
-                                    env=self.env, capture_output=True, text=True, cwd=self.workspace)
-            self.assertNotEqual(result.returncode, 0)
-        for args in (['--container-setup', '--container-help'], ['--container-help', '--container-setup']):
-            result = subprocess.run(['bash', str(WRAPPER), *args], env=self.env | {
-                name('NETWORK'): 'invalid'}, capture_output=True, text=True)
-            self.assertEqual(result.returncode, 0)
-            self.assertIn('--container-setup', result.stdout)
+                     ['--container-shell', '--container-setup'], ['--container-advanced-setup'],
+                     ['--container-advanced-setup', '--version'], ['--container-shell', '--container-advanced-setup'],
+                     ['--container-setup', '--container-advanced-setup']):
+            with self.subTest(args=args):
+                result = subprocess.run(['bash', str(WRAPPER), *args],
+                                        env=self.env, capture_output=True, text=True, cwd=self.workspace)
+                self.assertNotEqual(result.returncode, 0)
+        for args in (['--container-setup', '--container-help'], ['--container-help', '--container-setup'],
+                     ['--container-advanced-setup', '--container-help'],
+                     ['--container-help', '--container-advanced-setup']):
+            with self.subTest(args=args):
+                result = subprocess.run(['bash', str(WRAPPER), *args], env=self.env | {
+                    name('NETWORK'): 'invalid'}, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0)
+                self.assertIn('--container-setup', result.stdout)
+                self.assertIn('--container-advanced-setup', result.stdout)
         self.assertFalse(self.calls())
         self.assertEqual(list(self.home.iterdir()), [])
 
@@ -131,6 +162,9 @@ class SetupWrapperTests(unittest.TestCase):
         cases = (
             (['--container-setup'], 'requires an interactive terminal'),
             (['--container-setup', '--version'], 'must be used alone'),
+            (['--container-advanced-setup'], 'requires an interactive terminal'),
+            (['--container-advanced-setup', '--version'], 'must be used alone'),
+            (['--container-setup', '--container-advanced-setup'], 'must be used alone'),
             (['--container-qualify'], 'qualification requires an explicit same-host Unix endpoint'),
             (['--container-qualify', 'application'], 'must be used alone'),
             (['--container-qualify-probe', 'application'], 'must be used alone'),
@@ -150,12 +184,13 @@ class SetupWrapperTests(unittest.TestCase):
                     self.assertEqual(result.stdout, '')
                     if args != ['--container-qualify-probe']:
                         self.assertNotIn('setup required:', result.stderr)
-            result = subprocess.run(['/bin/bash', str(WRAPPER),
-                                     '--container-setup', '--container-qualify', '--container-help'],
+            result = subprocess.run(['/bin/bash', str(WRAPPER), '--container-setup', '--container-advanced-setup',
+                                     '--container-qualify', '--container-help'],
                                     cwd=self.workspace, env=env | {PROFILE.approval_bypass_env: 'invalid'},
                                     text=True, capture_output=True, timeout=5)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn('Container options:', result.stdout)
+            self.assertIn('--container-advanced-setup', result.stdout)
             code, output = pty_run(['/bin/bash', str(WRAPPER)],
                                    env, self.workspace, [])
             self.assertEqual(code, 1, output)
@@ -163,11 +198,126 @@ class SetupWrapperTests(unittest.TestCase):
         self.assertFalse(self.calls())
         self.assertEqual(list(self.home.iterdir()), [])
 
+    BASIC_QUESTIONS = [('Agent memory limit', ''), ('Agent CPU limit', ''),
+                       ('Agent process limit', ''), ('Trust a host CA bundle', '')]
+    PROVIDER_NOTICE = 'Acknowledge that allowed provider hosts'
+
+    def basic_run(self, release, answers):
+        request = {'op': 'basic', 'source': str(release), 'fail_refresh': True}
+        return pty_run([sys.executable, '-I', '-c', HARNESS, str(ROOT), json.dumps(request)],
+                       self.env, self.workspace, answers)
+
+    def test_basic_pty_reuses_acknowledgement_after_failed_refresh(self):
+        # The saved release is unrestricted; basic setup still selects Pi's provider defaults.
+        release = self.release()
+        record = Path(self.value['installation']) / 'network-acknowledgements.json'
+        for first in (True, False):
+            with self.subTest(first=first):
+                answers = ([(self.PROVIDER_NOTICE, 'yes')] if first else []) + self.BASIC_QUESTIONS
+                code, output = self.basic_run(release, answers)
+                self.assertEqual(code, 19, output)
+                self.assertEqual(self.PROVIDER_NOTICE in output, first, output)
+                for line in ('network: provider', 'auth: anthropic', 'protected profile: anthropic-api',
+                             'yolo: True', 'config_dir: ' + str(self.home / CONFIG_HOME),
+                             'memory_limit: 4g', 'cpu_limit: 2', 'pids_limit: 512', 'trust_ca: False',
+                             'Injected refresh failure after selecting a candidate'):
+                    self.assertIn(line, output)
+                for prompt in ('Protected native installation directory', 'Network mode', 'Authentication method',
+                               'State mode', 'Enable ' + PROFILE.display_name + ' permission bypass',
+                               'Use parent-directory worktree scope', 'Session lifetime in seconds', 'CA bundle file',
+                               'Managed launch command path', 'Podman launch endpoint',
+                               'Private native egress runtime directory', 'instead of reusing valid artifacts',
+                               'Apply this installation and authorize', 'sign-in now?'):
+                    self.assertNotIn(prompt, output)
+                self.assertEqual(json.loads(record.read_text()), ['provider'])
+                self.assertEqual((release.parent.parent / 'current').resolve(), release)
+                self.assertEqual(list(release.parent.iterdir()), [release])
+
+    def test_basic_requires_a_verified_service_without_asking_or_mutating(self):
+        result, output = pty_run(['bash', str(WRAPPER), '--container-setup'],
+                                 self.env, self.workspace, [])
+        self.assertEqual(result, 1, output)
+        self.assertIn('No verified same-host Podman launch service', output)
+        self.assertIn('--container-advanced-setup', output)
+        self.assertNotIn('Continue with unrestricted networking', output)
+        self.assertFalse(self.calls())
+        self.assertEqual(list(self.home.iterdir()), [])
+
+    def test_basic_rerun_keeps_saved_gemini_method(self):
+        self.value['auth'] = 'gemini'
+        release = self.release()
+        code, output = self.basic_run(release, [(self.PROVIDER_NOTICE, 'yes')] + self.BASIC_QUESTIONS)
+        self.assertEqual(code, 19, output)
+        for line in ('network: provider', 'auth: gemini', 'protected profile: gemini-api'):
+            self.assertIn(line, output)
+        self.assertNotIn('Authentication method', output)
+
+    def test_podman_machine_basic_setup_restores_gemini_preferences_and_keeps_them_on_failed_smoke(self):
+        installation = self.home / '.local/lib' / PROFILE.name
+        project = self.workspace / 'worktree'
+        project.mkdir()
+        host_root = self.base / 'sandboxes'
+        wrapper_data = host_root / PROFILE.name
+        host_root.mkdir(mode=0o700)
+        wrapper_data.mkdir(mode=0o700)
+        preferences = wrapper_data / 'preferences.json'
+        preferences.write_text(json.dumps({
+            'schema_version': 1, 'wrapper': PROFILE.name, 'network': 'provider', 'auth': 'gemini',
+            'state_mode': 'isolated', 'yolo': False, 'worktree': True, 'trust_ca': False,
+            'memory_limit': '8g', 'cpu_limit': '3', 'pids_limit': '1024', 'run_timeout': '30',
+        }))
+        preferences.chmod(0o600)
+        bundle = self.base / 'guest-ca.crt'
+        bundle.write_text('synthetic guest CA bundle')
+        env = self.env | {'WRAPPER_HOST_SANDBOX_DIR': str(host_root), 'WRAPPER_HOST_CA_TRUST': '1'}
+        questions = self.BASIC_QUESTIONS[:-1]
+        command = [sys.executable, '-I', '-c', HARNESS, str(ROOT)]
+        request = {'op': 'basic', 'ca_bundle': str(bundle)}
+
+        code, output = pty_run(command + [json.dumps(request)], env, project,
+                               [(self.PROVIDER_NOTICE, 'yes'), *questions])
+        self.assertEqual(code, 0, output)
+        for line in ('Loaded portable wrapper preferences', 'protected profile: gemini-api',
+                     'Host CA trust (from Podman Machine setup): enabled.',
+                     'enforced agent budgets: cpu, memory, pids', 'Sandbox: ready'):
+            self.assertIn(line, output)
+        for prompt in ('Authentication method', 'Trust a host CA bundle?', 'CA bundle file'):
+            self.assertNotIn(prompt, output)
+        current = (installation / 'current').resolve(strict=True)
+        setup_json = current / 'setup.json'
+        settings = setup_json.read_bytes()
+        value = json.loads(settings)
+        self.assertEqual((value['network'], value['auth']), ('provider', 'gemini'))
+        self.assertEqual(value['state_dir'], str(wrapper_data / 'state'))
+        self.assertTrue(value['worktree'])
+        self.assertTrue(value['yolo'])
+        self.assertEqual(value['run_timeout'], '30')
+        self.assertEqual((value['memory_limit'], value['cpu_limit'], value['pids_limit']), ('4g', '2', '512'))
+        self.assertEqual((value['trust_ca'], value['ca_bundle']), (True, str(bundle)))
+        saved = preferences.read_bytes()
+        self.assertEqual(json.loads(saved)['auth'], 'gemini')
+        self.assertNotIn('ca_bundle', json.loads(saved))
+        releases = set(current.parent.iterdir())
+        record = installation / 'network-acknowledgements.json'
+        self.assertEqual(json.loads(record.read_text()), ['provider'])
+
+        changed_budgets = [('Agent memory limit', '6g'), ('Agent CPU limit', '1'), ('Agent process limit', '256')]
+        code, output = pty_run(command + [json.dumps(request | {'fail_smoke': True})],
+                               env, project, changed_budgets)
+        self.assertEqual(code, 1, output)
+        for line in ('memory_limit: 6g', 'cpu_limit: 1', 'pids_limit: 256', 'synthetic candidate smoke failure'):
+            self.assertIn(line, output)
+        self.assertNotIn(self.PROVIDER_NOTICE, output)
+        self.assertEqual((installation / 'current').resolve(strict=True), current)
+        self.assertEqual(set(current.parent.iterdir()), releases)
+        self.assertEqual(setup_json.read_bytes(), settings)
+        self.assertEqual(preferences.read_bytes(), saved)
+
     def test_pty_questionnaire_before_invalid_provider_runtime_and_missing_image(self):
         env = self.env | {name('NETWORK'): 'provider', 'SETUP_TEST_MISSING': '1',
                           'SETUP_TEST_ENGINE': 'true linux false'}
         answers = self.answers() + [('Refresh prepared images', 'no'), ('Apply this installation', 'no')]
-        code, output = pty_run(['bash', str(WRAPPER), '--container-setup'], env,
+        code, output = pty_run(['bash', str(WRAPPER), '--container-advanced-setup'], env,
                                self.workspace, answers)
         self.assertEqual(code, 1, output)
         self.assertIn('prepare/build missing image', output)
@@ -199,7 +349,7 @@ class SetupWrapperTests(unittest.TestCase):
                 elif kernel:
                     env['SETUP_TEST_KERNEL'] = kernel
                 answers = self.answers() + [('Refresh prepared images', 'no'), ('Apply this installation', 'no')]
-                code, output = pty_run(['bash', str(WRAPPER), '--container-setup'], env,
+                code, output = pty_run(['bash', str(WRAPPER), '--container-advanced-setup'], env,
                                        self.workspace, answers)
                 self.assertEqual(code, 1, output)
                 if kernel != 'cgroupfs':
@@ -230,7 +380,7 @@ class SetupWrapperTests(unittest.TestCase):
                     ('Agent CPU limit', ''), ('Agent process limit', ''), ('Session lifetime in seconds', ''),
                     ('Trust a host CA bundle', 'no'), ('Managed launch command path', self.value['command']),
                     ('Refresh prepared images', 'no'), ('Apply this installation', 'no')]
-        code, output = pty_run(['bash', str(WRAPPER), '--container-setup'], env, self.workspace, answers)
+        code, output = pty_run(['bash', str(WRAPPER), '--container-advanced-setup'], env, self.workspace, answers)
         self.assertEqual(code, 1, output)
         for text in ('No same-host Podman launch service answers', 'network: unrestricted', 'endpoint: local',
                      'cancelled before'):
@@ -240,7 +390,7 @@ class SetupWrapperTests(unittest.TestCase):
         self.assertFalse(Path(self.value['installation']).exists())
         # Declining ends setup before any engine query or installation change.
         self.log.unlink(missing_ok=True)
-        code, output = pty_run(['bash', str(WRAPPER), '--container-setup'], env, self.workspace,
+        code, output = pty_run(['bash', str(WRAPPER), '--container-advanced-setup'], env, self.workspace,
                                answers[:1] + [('Continue with unrestricted networking', 'no')])
         self.assertEqual(code, 1, output)
         self.assertIn('Unrestricted networking not confirmed', output)
@@ -249,7 +399,7 @@ class SetupWrapperTests(unittest.TestCase):
         self.assertFalse(Path(self.value['installation']).exists())
 
     def test_questionnaire_cancellation_has_no_mutation(self):
-        code, output = pty_run(['bash', str(WRAPPER), '--container-setup'],
+        code, output = pty_run(['bash', str(WRAPPER), '--container-advanced-setup'],
                                self.env, self.workspace, [('Protected native installation directory', None)])
         self.assertEqual(code, 130, output)
         self.assertFalse(self.calls())
@@ -262,30 +412,52 @@ class SetupWrapperTests(unittest.TestCase):
         service.bind(socket_path)
         endpoint = 'unix://' + socket_path
         env = self.env | {'SETUP_TEST_MISSING': '1', 'SETUP_TEST_SOCKET': socket_path, 'CONTAINER_HOST': endpoint}
-        command = ['bash', str(WRAPPER), '--container-setup']
+        command = ['bash', str(WRAPPER), '--container-advanced-setup']
         answers = self.answers(network='mirror', endpoint=endpoint)
-        code, output = pty_run(command, env, self.workspace, answers + [
-            ('Refresh prepared images', 'no'), ('Apply this installation', 'no'),
-        ])
-        self.assertEqual(code, 1, output)
-        self.assertIn('Approved dependency upstreams can see the request paths and timing', output)
-        self.assertIn('network: mirror', output)
-        self.assertIn('Private native egress runtime directory', output)
-        self.assertIn('cancelled before', output)
-        self.assertNotIn('Authentication method', output)
-        self.assertFalse(Path(self.value['installation']).exists())
-
-        # Send EOF at the next question so cancellation needs no signal race.
+        installation = Path(self.value['installation'])
+        record = installation / 'network-acknowledgements.json'
+        # Declining on a fresh installation records nothing and changes nothing.
         code, output = pty_run(command, env, self.workspace, answers[:2] + [
-            ('Acknowledge that approved mirror upstreams', 'no'), ('Network mode', '\x04'),
+            ('Acknowledge that approved mirror upstreams', 'no'), ('Network mode', PTY_EOF),
         ])
         self.assertEqual(code, 130, output)
         self.assertIn('Mirror mode not acknowledged; choose the network mode again.', output)
         self.assertNotIn('Private native egress runtime directory', output)
         self.assertNotIn('Authentication method', output)
-        self.assertFalse(Path(self.value['installation']).exists())
+        self.assertFalse(installation.exists())
+
+        # Accepting records mirror alone at once; the next question is state, not authentication.
+        code, output = pty_run(command, env, self.workspace, answers[:3] + [('State mode', PTY_EOF)])
+        self.assertEqual(code, 130, output)
+        self.assertIn('Approved dependency upstreams can see the request paths and timing', output)
+        self.assertNotIn('Authentication method', output)
+        self.assertEqual(json.loads(record.read_text()), ['mirror'])
+        self.assertEqual(record.stat().st_mode & 0o777, 0o600)
+        self.assertFalse((installation / 'current').exists())
+        self.assertFalse((installation / 'releases').exists())
+
+        # The mirror acceptance does not cover provider.
+        code, output = pty_run(command, env, self.workspace, answers[:1] + [
+            ('Network mode', 'provider'), ('Acknowledge that allowed provider hosts', 'no'), ('Network mode', PTY_EOF),
+        ])
+        self.assertEqual(code, 130, output)
+        self.assertIn('Provider mode not acknowledged; choose the network mode again.', output)
+        self.assertEqual(json.loads(record.read_text()), ['mirror'])
+
+        # A later mirror run skips the recorded notice and reaches the plan without authentication.
+        code, output = pty_run(command, env, self.workspace, [
+            answer for answer in answers if not answer[0].startswith('Acknowledge')
+        ] + [('Refresh prepared images', 'no'), ('Apply this installation', 'no')])
+        self.assertEqual(code, 1, output)
+        self.assertNotIn('Approved dependency upstreams can see the request paths and timing', output)
+        self.assertNotIn('Acknowledge that approved mirror upstreams', output)
+        self.assertIn('network: mirror', output)
+        self.assertIn('Private native egress runtime directory', output)
+        self.assertIn('cancelled before', output)
+        self.assertNotIn('Authentication method', output)
+        self.assertFalse((installation / 'current').exists())
         self.assertFalse((self.base / 'state').exists())
-        self.assertFalse(any(call['args'][0] in ('build', 'pull', 'tag') for call in self.calls()))
+        self.assertFalse(any(c['args'][0] in ('build', 'pull', 'tag') for c in self.calls()))
 
     def test_managed_real_wrapper_admits_saved_modes_and_preserves_network_overrides(self):
         release = self.release()
@@ -376,9 +548,9 @@ class SetupWrapperTests(unittest.TestCase):
                 saved = self.value | {'network': mode, 'auth': 'none' if mode == 'offline' else PROVIDER_METHOD,
                                       'endpoint': 'default' if mode == 'offline' else 'local'}
                 (release / 'setup.json').write_text(json.dumps(saved))
-                code, output = pty_run([str(command), '--container-setup'],
+                code, output = pty_run([str(command), '--container-advanced-setup'],
                                        self.env | {name('NETWORK'): 'invalid'}, self.workspace,
-                                       [('Protected native installation directory', ''), ('Network mode', None)])
+                                       [('Protected native installation directory', ''), ('Network mode', PTY_EOF)])
                 self.assertEqual(code, 130, output)
                 self.assertIn('Network mode [' + mode + ']', output)
         self.assertFalse(self.calls())

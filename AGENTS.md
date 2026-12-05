@@ -5,8 +5,9 @@ English. Communicate with the user in the language and style the user asks for.
 
 ## Project Structure & Module Organization
 
-- `pi-container.sh` is the thin entry script shared by every wrapper: it only
-  sources `launcher/core.sh` with `agent/launcher.sh`. The shared launcher core
+- `pi-container.sh` is the thin entry script shared by every wrapper: it dispatches
+  macOS to `launcher/macos/entry.py` and otherwise sources `launcher/core.sh`
+  with `agent/launcher.sh`. The shared launcher core
   owns runtime policy: setting resolution, launch-engine verification,
   session container engine lifecycle, state validation, mounts, hardening and
   budgets, environment forwarding, naming and owned cleanup. `agent/launcher.sh`
@@ -38,9 +39,8 @@ English. Communicate with the user in the language and style the user asks for.
   four provider profiles). Restricted preparation, proxy lifecycle and restricted
   container arguments come from `network/session.py` (`prepare`, `start`,
   `agent-args`, `stop`); never re-implement them inline.
-- `launcher/` (including `launcher/engine/` and `launcher/windows/`),
-  `network/`, `setup/` (including `setup/engine.py` and
-  `setup/toolchain-catalog/`) and the shared tests (`sandbox_profile.py`,
+- `launcher/` (including `launcher/engine/`, `launcher/macos/` and `launcher/windows/`),
+  `network/`, `setup/` and the shared tests (`sandbox_profile.py`,
   `test_alignment.py`, `test_launcher.py`, `fake_podman.py`, `test_setup.py`,
   `test_agent_profile.py`, `test_network_policy.py`, `test_mux.py`,
   `test_tls_client_hello.py`, `test_tls_proxy.py`, `test_platform.py`,
@@ -49,16 +49,19 @@ English. Communicate with the user in the language and style the user asks for.
   `test_windows_bootstrap.py`, `test_windows_enter.py`, `test_dependency_mirror.py`,
   `test_mirror_profiles.py`, `guard_terminal_probe.py`,
   `windows/shim_tests.ps1` and their fixtures) are copied unchanged from
-  `sandbox-container` at tag `sandbox-ref-38`. Never edit them here, and never
+  `sandbox-container` at tag `sandbox-ref-57`. Never edit them here, and never
   add a profile identifier (`pi-container`, `anthropic`, `openai`, `gemini`,
   `openrouter`) to them; fix a defect in `sandbox-container` first, then copy the
   files again and update `tests/test_reference_copy.py`.
 - The shared `setup/toolchains.py` and `setup/engine.py` manage the operator
-  toolchain library (including the release catalog and `.images` store), mounted
+  toolchain library (including the `.images` store), mounted
   read-only at `/toolchains`, and the private session container engine
   (`localhost/pi-container-engine:latest`) started for sessions when the library
   holds at least one image toolchain; the launcher owns only its dispatch, mount,
   engine lifecycle and environment.
+- On desktop, the dedicated `sandboxes` Podman Machine starts on demand and
+  stops after the last wrapper session exits. The verified host sandbox root
+  holds Pi configuration, state, shared directories and portable preferences.
 - The shared `setup/mirrors.py` manages the protected dependency mirror library.
   Mirror and provider sessions snapshot approved profiles before startup.
   Workspace `.sandbox-mirrors.json` and default toolchain `registries` select
@@ -82,7 +85,7 @@ export PI_CONTAINER_NETWORK=unrestricted        # direct launches from a checkou
 PI_CONTAINER_MAINTENANCE=1 ./pi-container.sh --container-build   # build the image and exit
 ./test-wrapper.sh                               # synthetic wrapper suite
 bash tests/run-runtime.sh                       # real rootless checks with native Linux state
-bash tests/run-runtime.sh --network             # restricted modes (also --wrapper, --shared, --setup, ...)
+bash tests/run-runtime.sh --network             # restricted modes (also --wrapper, --setup-runtime, --qualification, ...)
 ./test.sh                                       # disposable image build plus real checks
 bash -n pi-container.sh agent/launcher.sh test-wrapper.sh test.sh tests/run-runtime.sh
 bash ../sandbox-container/tools/shellcheck.sh .   # ShellCheck at warning level

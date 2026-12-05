@@ -1,5 +1,49 @@
 # Validation evidence
 
+## Adoption of `sandbox-ref-57` (2026-12-04)
+
+Propagated `sandbox-ref-38 -> sandbox-ref-57` directly. The old manifest commit
+`8f5495a6a12b4698e106ebdf0103dafed30811a4` was present, and the historical tag
+was missing. A disposable clone used a lightweight old-tag alias at that exact
+commit to run the tagged tool. The primary reference refs were left unchanged.
+The new manifest pins `f09d90b3e4d3a397a811429db69a77bbf476b805`; the shared
+copy has 43 modified files, five added files and 12 removed catalog files.
+The thin Bash entry gained Darwin dispatch. Both thin entries match the tag,
+and the README and six platform and operator guides were regenerated.
+
+The tag's propagation checklist and `tools/test-areas.json` map SHA-256
+`f124dcd8048337ee3be59f9bd09a2c22206f56bb2c7fb809929868ab1091155b`
+selected the host checks, engine image preparation, and five runner modes.
+See the [reference release evidence](../../sandbox-container/docs/validation.md#release-sandbox-ref-57-2026-12-04)
+for the shared CA regressions and the operator smoke test on the enforcing
+Apple Silicon guest.
+
+The session used Linux aarch64 `7.2.11-300.fc45.aarch64`, Python 3.11.2,
+and Podman 4.3.1. Independent host checks used private workspace scratch
+storage outside the Pi checkout when exercising the launcher with a synthetic
+home. Engine-dependent commands were attempted sequentially.
+
+| Check | Result |
+| --- | --- |
+| `python3 -B -m unittest -q tests.test_reference_copy tests.test_alignment tests.test_agent_profile tests.test_image_pins tests.test_network_runtime.NetworkRuntimeInstallation` | 57 passed, including tagged file identity and the qualified installation inventory. |
+| `python3 -B -m unittest -q tests.test_setup_wrapper` | 13 passed, including basic defaults, saved method selection, desktop CA handoff, portable preference recovery and preservation after a candidate smoke failure. One mirror questionnaire fixture hit `EPERM` at `socket(AF_UNIX)` before setup. |
+| Pi wrapper fixtures using `tests.test_wrapper` | Offline and unrestricted cases ran. Eight mirror or provider subcases reached the fixture's Unix transport setup and hit `EPERM` at `socket(AF_UNIX)`. A standalone socket creation failed the same way. The argument fixture now reports the test host architecture and builds the offline qualification scratch layout. |
+| `python3 -B -` with a disposable fingerprint harness | 20 passed. Real managed configuration selected `anthropic-api`, `openai-api`, `gemini-api` and `openrouter-api` without credential values. Simulated engine replies covered 12 identity and CA mount cases and eight cleanup failures. The tests verified the private read-only stage and probe digest on SELinux, omitted the mount with trust disabled, and verified the original bundle was preserved. |
+| `podman build --pull=never --tag localhost/pi-container-engine:latest launcher/engine` | Unavailable. Podman exited 125 with `operation not permitted`. |
+| `bash tests/run-runtime.sh` with `--setup-runtime`, `--qualification`, `--wrapper`, no option and `--network` | All unavailable. The initial local `podman info` exited 125 with `operation not permitted` before image checks or test discovery. |
+| Static and fixture checks | The generated setup runtime Podman shim and Python test modules compiled. Bash syntax, tagged render check, `git diff --check` and strict OpenSpec change validation passed. |
+| Reference ShellCheck and PowerShell wrappers | Unavailable. Podman exited 125. The PowerShell host fallback could not fetch PSScriptAnalyzer 1.24.0 because the gallery returned HTTP 502. |
+
+### Follow-up after closure
+
+- Run the Pi adoption checklist on WSL or native Linux using
+  `bash tools/adoption-run.sh ../pi-container sandbox-ref-38 sandbox-ref-57`
+  with verified reference refs and prepared images.
+- Verify imported host CA, first cold managed launch, overlapping sessions,
+  host-backed Pi state and last-session shutdown on Apple Silicon. Verify
+  setup, installation and the reference Windows validation on Windows
+  PowerShell 5.1 and 7.
+
 ## Adoption of `sandbox-ref-38`: 2026-11-30
 
 Copied from `sandbox-container` tag `sandbox-ref-38` (commit `8f5495a`):

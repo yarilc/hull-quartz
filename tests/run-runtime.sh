@@ -12,17 +12,8 @@ pattern=test_runtime.py
 selection_env=(--env PI_RUNTIME_TESTS=1 --env SANDBOX_RUNTIME_TESTS=1)
 guard_environment=()
 project_mode=ro
-# Shared suites copied from the reference, run without real-engine opt-ins: every
-# shared test module of tests/test_alignment.py except test_setup, which --setup
-# runs with a writable checkout, plus Pi's image-pin checks.
-shared=(test_reference_copy test_alignment test_launcher test_agent_profile test_network_policy test_mux test_tls_client_hello
-    test_tls_proxy test_platform test_qualification test_guard test_session test_network_feasibility
-    test_engine test_toolchains test_windows_bootstrap test_windows_enter test_image_pins
-    test_dependency_mirror test_mirror_profiles)
 case "${1:-}" in
-    # The shared launcher tests and this wrapper's own: test_launcher.py, test_wrapper.py.
-    --wrapper) pattern='test_[lw][ar][au]*.py' ;;
-    --shared) pattern='' ;;
+    --wrapper) pattern=test_wrapper.py ;;
     --qualification) pattern=test_qualification.py ;;
     --setup) pattern=test_setup.py; project_mode=rw ;;
     --setup-runtime) pattern=test_setup_runtime.py; project_mode=rw ;;
@@ -43,12 +34,7 @@ case "${1:-}" in
     *) set -- '' "$@" ;;
 esac
 shift
-if [[ -n "$pattern" ]]; then
-    selection=(discover -s tests -p "$pattern" -v)
-else
-    selection=(-v "${shared[@]/#/tests.}")
-    selection_env=()
-fi
+selection=(discover -s tests -p "$pattern" -v)
 # The launch service's socket: a Unix CONTAINER_HOST, else the runtime directory's.
 # Host Podman delegation was removed, so no delegation override applies.
 socket=''

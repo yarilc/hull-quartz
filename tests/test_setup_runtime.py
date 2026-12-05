@@ -1,4 +1,5 @@
 """Opt-in real WSL setup acceptance; no credentials or user-service mutations."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -56,6 +57,10 @@ class SetupRuntime(unittest.TestCase):
             )
         shim.write_text('#!/usr/bin/env python3\nimport os,sys\nfrom pathlib import Path\n'
             + 'args=sys.argv[1:]\n'
+            + "if (os.environ.get('PI_TEST_REJECT_QUALIFICATION') == '1' and args[:2] == ['network','create']\n"
+            + "    and any(arg.startswith('pi-container-qualification-') for arg in args[2:])):\n"
+            + " print('synthetic qualification network refusal', file=sys.stderr); sys.exit(125)\n"
+            + " print('synthetic qualification network refusal', file=sys.stderr); sys.exit(125)\n"
             + "if args[:2] == ['image','exists'] and args[-1] in " + repr(('localhost/pi-container:latest', prepared_runtime)) + ":\n"
             + ' sys.exit(1 if Path(' + repr(str(self.base / 'withhold-runtime')) + ').exists() else 0)\n'
             + "if args[:2] == ['image','inspect'] and '{{.Id}}' in args and args[-1] in " + repr(('localhost/pi-container:latest', prepared_runtime)) + ":\n"
@@ -114,8 +119,50 @@ class SetupRuntime(unittest.TestCase):
     def setup_run(self, mode, source=ROOT, login_prompt=True, ca=False, method='openrouter'):
         answers = self.answers(mode, ca=ca, method=method)
         # API-key methods only: setup reports authentication pending without a login prompt.
-        return pty_run(['bash', str(source / 'pi-container.sh'), '--container-setup'],
+        return pty_run(['bash', str(source / 'pi-container.sh'), '--container-advanced-setup'],
                        self.env, self.workspace, answers, timeout=180)
+
+    def check_managed_provider_bootstrap(self, release, launch_env, ca_digest):
+        profile = REAL_PROFILE.policy_profile('gemini')
+        api_env = launch_env | {REAL_PROFILE.env('NETWORK_PROFILE'): profile}
+        report_dir = release / 'qualification'
+        before = {path: path.read_bytes() for path in report_dir.glob('*.json')}
+        self.assertTrue(before)
+        refused = subprocess.run([str(self.command), '--version'], cwd=self.workspace,
+                                 env=api_env | {'PI_TEST_REJECT_QUALIFICATION': '1'},
+                                 stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=360)
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn('status=qualification-required', refused.stderr)
+        self.assertIn('synthetic qualification network refusal', refused.stderr)
+        self.assertEqual(refused.stdout, '')
+        self.assertEqual({path: path.read_bytes() for path in report_dir.glob('*.json')}, before)
+
+        command = [str(self.command), '--container-shell']
+        marker = 'PI_BOOTSTRAP_INPUT_OK'
+        progress = 'running local qualification before starting the session'
+        qualified = subprocess.run(command, cwd=self.workspace, env=api_env, input=f'printf {marker}\n',
+                                   capture_output=True, text=True, timeout=360)
+        self.assertEqual(qualified.returncode, 0, qualified.stdout + qualified.stderr)
+        self.assertIn(progress, qualified.stderr)
+        self.assertIn(marker, qualified.stdout)
+        reports = set(report_dir.glob('*.json')) - before.keys()
+        self.assertEqual(len(reports), 1)
+        report = reports.pop()
+        evidence = json.loads(report.read_bytes())
+        identity = evidence['identity']
+        self.assertEqual((identity['mode'], identity['profile']), ('provider', profile))
+        self.assertEqual(identity['security']['ca'], ca_digest)
+
+        repeated = subprocess.run(command, cwd=self.workspace, env=api_env, input=f'printf {marker}\n',
+                                  capture_output=True, text=True, timeout=360)
+        self.assertEqual(repeated.returncode, 0, repeated.stdout + repeated.stderr)
+        self.assertIn(marker, repeated.stdout)
+        if evidence['reusable']:
+            self.assertNotIn(progress, repeated.stderr)
+            self.assertEqual(json.loads(report.read_bytes()), evidence)
+        else:
+            self.assertIn(progress, repeated.stderr)
+        self.assertFalse(list(release.parent.glob('.qualification-ca-*')))
 
     def test_fresh_provider_new_terminal_rerun_offline_and_failed_update(self):
         # Regression: a caller-owned 0755 root from manual installation is
@@ -155,6 +202,9 @@ class SetupRuntime(unittest.TestCase):
         self.assertRegex(result.stderr, r'(INFO\[\d+\] Should restart: false|level=info msg="Should restart: false")')
         self.assertNotRegex(result.stderr, r'ERRO\[\d+\] Should restart: false')
         self.assertNotIn('level=error msg="Should restart: false"', result.stderr)
+        ca_digest = hashlib.sha256((self.base / 'ca-bundle.pem').read_bytes()).hexdigest()
+        self.check_managed_provider_bootstrap(release, self.env, ca_digest)
+        original_report = report.read_bytes()
         # An otherwise complete candidate with historical proxy readiness must
         # fail smoke before changing the managed current release.
         old_source = self.base / 'old-proxy-source'
@@ -311,6 +361,3 @@ class SetupRuntime(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn(VERSION, result.stdout)
         self.assertNotIn('PI_CONTAINER_YOLO', result.stderr)
-        # Keep the transcript for the validation record (the checkout is mounted rw).
-        (ROOT / '.test-state').mkdir(exist_ok=True)
-        (ROOT / '.test-state/setup-gemini-transcript.txt').write_text(output)

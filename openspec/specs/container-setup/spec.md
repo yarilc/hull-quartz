@@ -7,28 +7,28 @@ Provide an interactive, repeatable host-side procedure that prepares a usable Pi
 ## Requirements
 
 ### Requirement: Dedicated interactive setup invocation
-`--container-setup` SHALL run a dedicated setup operation before normal runtime preflight. It SHALL require an interactive terminal, reject combinations with launch options or Pi arguments, and never start an ordinary Pi session implicitly. Wrapper help SHALL remain side effect free and describe setup.
+`--container-setup` SHALL run basic setup and `--container-advanced-setup` SHALL run advanced setup before ordinary runtime preflight. Each command SHALL require an interactive terminal and SHALL be used alone. Setup SHALL never implicitly start an ordinary Pi session. Help SHALL take precedence, describe both commands and remain side effect free.
 
 #### Scenario: Setup before runtime configuration exists
-- **WHEN** an interactive user requests setup with missing provider settings or an absent image
-- **THEN** the questionnaire and prerequisite diagnosis run without requiring those settings first
-- **AND** setup is not forwarded to Pi
+- **WHEN** a terminal user requests either setup command with no protected installation or prepared image
+- **THEN** setup runs its prerequisite checks and questionnaire without requiring either
+- **AND** the option is not passed to Pi
 
 #### Scenario: Unattended or ambiguous invocation
-- **WHEN** setup has no interactive terminal or is combined with shell, build, worktree or Pi arguments
+- **WHEN** a setup command is combined with another argument or has no interactive terminal
 - **THEN** it fails with usage guidance before mutations or image operations
 
 #### Scenario: Help takes precedence
-- **WHEN** wrapper help is requested together with setup and invalid configuration
+- **WHEN** help is requested together with either setup command and invalid configuration
 - **THEN** help succeeds without loading managed preferences, prompting or requiring Podman
 
 ### Requirement: Workflow questionnaire with explicit defaults
 
-Setup SHALL explain and collect network mode, provider authentication method when relevant, state sharing, installation paths, host CA trust, permission bypass and workspace scope. First-run defaults SHALL select provider networking, the first authentication method of the profile (`anthropic` for Pi), shared state and disabled optional authority. Existing saved choices SHALL be offered for review on rerun. When no same-host launch service is available, the network choice SHALL follow the rule for setup without a launch service instead.
+Advanced setup SHALL explain and collect network mode, provider authentication method when relevant, state sharing, installation paths, host CA trust, permission bypass and workspace scope. First-run defaults SHALL select provider networking, the first authentication method of the profile (`anthropic` for Pi), shared state and disabled optional authority. Existing saved choices SHALL be offered for review on rerun. When no same-host launch service is available, the network choice SHALL follow the rule for setup without a launch service instead.
 
 #### Scenario: First setup choices
 
-- **WHEN** the user reviews first-run defaults on a host where a same-host launch service is reachable or can be started
+- **WHEN** the user reviews first-run advanced defaults on a host where a same-host launch service is reachable or can be started
 - **THEN** network options distinguish offline, mirror, provider-restricted and unrestricted use, and provider questions list the four API-key methods with their hosts
 - **AND** accepting the first-run network/authentication defaults selects provider/`anthropic` without requiring the key to be set yet
 - **AND** shared host credentials, isolated fresh state, worktree-parent exposure and permission bypass are explained before selection
@@ -41,7 +41,7 @@ Setup SHALL explain and collect network mode, provider authentication method whe
 
 #### Scenario: Previously saved network mode
 
-- **WHEN** setup is rerun with a saved configuration, including explicit offline or mirror mode, and a same-host launch service is reachable or can be started
+- **WHEN** advanced setup is rerun with a saved configuration, including explicit offline or mirror mode, and a same-host launch service is reachable or can be started
 - **THEN** the saved network mode remains the proposed choice instead of the first-run provider default
 
 #### Scenario: Operator selects mirror networking
@@ -51,7 +51,7 @@ Setup SHALL explain and collect network mode, provider authentication method whe
 
 ### Requirement: Optional authority requires deliberate selection
 
-Setup SHALL explain and require explicit selection of unrestricted networking, permission bypass, worktree-parent exposure and host CA trust. Setup SHALL NOT offer host Podman delegation. Enabling the host launch service SHALL NOT implicitly grant its socket to the application.
+Advanced setup SHALL explain and require explicit selection of unrestricted networking, permission bypass, worktree-parent exposure and host CA trust. Basic setup SHALL set the Pi compatibility flag, provide its CA trust choice and require selected-mode acknowledgement. Setup SHALL NOT offer host Podman delegation. Enabling the host launch service SHALL NOT implicitly grant its socket to the application.
 
 #### Scenario: Restricted networking and delegation conflict
 
@@ -108,11 +108,7 @@ Setup SHALL show selected settings, paths, service changes and required image ac
 - **AND** ordinary subsequent launches still require separate authorization for missing-image builds or refreshes
 
 ### Requirement: Protected complete installation
-Setup SHALL prepare all files needed for the selected workflow in a native installation outside writable workspace, worktree-parent and state trees. Those files include the shared launcher core and the agent launcher part.
-
-Setup SHALL validate ownership, ancestor permissions and overlaps, and SHALL create missing private directories. It SHALL refuse unsafe existing paths without recursive permission repair, credential imports, relabeling or added privileges.
-
-Managed launches SHALL verify the entry script, the launcher core and the agent launcher part as protected files. Setup and its smoke checks SHALL ignore host values of `PI_CONTAINER_ENV_VARS` and `PI_CONTAINER_READONLY_STATE`.
+Setup SHALL prepare all required files (including `launcher/core.sh` and `agent/launcher.sh`) in a native installation outside writable workspace, worktree-parent and state trees, validating ownership, ancestors and overlaps without repairing permissions or importing credentials. With `<host_root>` active, state mounts SHALL stay inside the allowed Pi and shared directories and away from sandbox control and sibling-wrapper paths, while workspaces stay outside `<host_root>`. Setup and smoke SHALL ignore `PI_CONTAINER_ENV_VARS` and `PI_CONTAINER_READONLY_STATE`.
 
 #### Scenario: Checkout on a Windows mount
 - **WHEN** setup runs from a checkout on a permission-emulating Windows filesystem and the user selects a valid native installation
@@ -120,8 +116,12 @@ Managed launches SHALL verify the entry script, the launcher core and the agent 
 - **AND** it does not require executing a compiled guard on the source mount
 
 #### Scenario: Unsafe installation or state path
-- **WHEN** a chosen path has unsafe ancestors, cannot enforce private permissions or overlaps an application-writable mount
+- **WHEN** a chosen path has unsafe ancestors, cannot enforce private permissions (and is not under a Windows host-NTFS-ACL-verified sandbox root on `drvfs`), or overlaps an application-writable mount
 - **THEN** setup identifies the path and fails without modifying existing permissions or claiming completion
+
+#### Scenario: Host sandbox control and sibling paths stay isolated from state mounts
+- **WHEN** setup or a managed launch with `<host_root>` active selects a state directory that equals `<host_root>`, `<host_root>/pi-container`, or `<host_root>/shared`, or overlaps `machine.json`, `preferences.json`, `shared/mirrors/`, `shared/toolchains/`, or another wrapper's subtree
+- **THEN** validation fails before image preparation or container launch naming the conflicting path
 
 #### Scenario: Installed launcher core
 - **WHEN** setup completes an installation
@@ -409,39 +409,32 @@ Setup SHALL ask for the agent memory, CPU and process budgets and the optional s
 - **THEN** those values are the proposed answers
 
 ### Requirement: Saved budgets govern managed launches and verification
-
-The managed launcher SHALL supply the saved budgets and lifetime through `PI_CONTAINER_MEMORY_LIMIT`, `PI_CONTAINER_CPU_LIMIT`, `PI_CONTAINER_PIDS_LIMIT` and `PI_CONTAINER_RUN_TIMEOUT` when these are absent from the launch environment. An explicitly present variable SHALL take precedence. Setup smoke and qualification SHALL use the saved values for every budget the engine can enforce, through its cgroup controller or the process rlimit fallback.
+The managed launcher SHALL supply saved budgets and lifetime through `PI_CONTAINER_MEMORY_LIMIT`, `PI_CONTAINER_CPU_LIMIT`, `PI_CONTAINER_PIDS_LIMIT` and `PI_CONTAINER_RUN_TIMEOUT` when absent from the launch environment, while explicit variables take precedence. Setup smoke and qualification SHALL use saved values for every enforceable budget through cgroup controllers or the process rlimit fallback.
 
 #### Scenario: Managed launch uses saved budgets
-
 - **WHEN** the user launches through the managed command with no budget variables exported
-- **THEN** the agent container receives the saved budgets and lifetime
-- **AND** a restricted launch matches the qualification report produced by setup
+- **THEN** the Pi container receives the saved budgets and lifetime
+- **AND** a restricted launch reuses the setup report when it matches the current identity and is reusable, or qualifies the same settings for the current host
 
 #### Scenario: Explicit override differs from qualified values
-
 - **WHEN** the user exports `PI_CONTAINER_MEMORY_LIMIT=16g` for a restricted managed launch qualified with `4g`
-- **THEN** the override is used and the qualification check stops the launch with requalification guidance
+- **THEN** the managed bootstrap qualifies the effective 16g limit and starts Pi only after qualification succeeds
 
 #### Scenario: Smoke verifies saved values
-
 - **WHEN** setup runs its installed smoke check
 - **THEN** the smoke compares the effective cgroup limits of every cgroup-enforced budget with the saved budgets, not with ambient environment values
 - **AND** when the process budget uses the rlimit fallback, it compares the effective soft and hard process rlimit with the saved process budget
 - **AND** it requires every budget whose controller is missing to have no cgroup limit
 
 #### Scenario: Setup plan names unenforced budgets
-
 - **WHEN** setup runs on an engine that does not delegate the `cpu` controller
 - **THEN** the setup plan lists the CPU budget as not enforced, with the missing controller, and setup continues without an extra question
 
 #### Scenario: Setup plan names the process rlimit fallback
-
 - **WHEN** setup runs on an engine that does not delegate the `pids` controller, on a host that counts the process rlimit per container
 - **THEN** the setup plan lists the process budget as enforced through the process rlimit, with the missing controller, and setup continues without an extra question
 
 #### Scenario: Setup plan names a cgroup manager without limits
-
 - **WHEN** setup runs on a rootless engine with the `cgroupfs` cgroup manager that reports every controller
 - **THEN** the setup plan lists no enforced cgroup budget, names the `cgroupfs` manager as the reason for the memory and CPU budgets, and lists the process budget mechanism
 - **AND** setup continues without an extra question
@@ -471,11 +464,11 @@ When host CA trust is enabled, setup SHALL give the selected CA bundle to the ru
 
 ### Requirement: Setup without a launch service offers only unrestricted networking
 
-Before asking for the network mode, setup SHALL check, read-only, whether a same-host Unix launch service answers at `CONTAINER_HOST`, the saved endpoint or the default endpoint, and whether a usable systemd user manager could start one. When neither holds, setup SHALL offer only unrestricted networking, explain why and require explicit confirmation.
+Before asking for the network mode, advanced setup SHALL check, read-only, whether a same-host Unix launch service answers at `CONTAINER_HOST`, the saved endpoint or the default endpoint, and whether a usable systemd user manager could start one. When neither holds, advanced setup SHALL offer only unrestricted networking, explain why and require explicit confirmation.
 
 #### Scenario: Host without systemd user manager or service
 
-- **WHEN** setup runs where no launch service answers and `systemctl --user` is missing or fails, as in a Podman machine distribution on WSL
+- **WHEN** advanced setup runs where no launch service answers and `systemctl --user` is missing or fails, as in a Podman machine distribution on WSL
 - **THEN** setup states that offline, mirror and provider networking need a same-host service and that none is available or startable
 - **AND** it asks for explicit confirmation of unrestricted networking and saves the local engine as the launch endpoint
 
@@ -623,3 +616,86 @@ Every image build context shipped by a release SHALL admit through its `.contain
 
 - **WHEN** `network/.containerignore` differs between the previous release and the candidate release during setup
 - **THEN** setup does not reuse the previous proxy image identity and builds a fresh proxy image
+
+### Requirement: Confined guard compilation with enforcing SELinux
+When restricted setup needs a new guard, the rootless compiler SHALL be able to build under enforcing SELinux. It SHALL receive only temporary copies of the guard source and required headers and a dedicated temporary writable output. Setup SHALL preserve the permissions and SELinux labels of the managed release, workspace and persistent state.
+
+#### Scenario: Fresh restricted setup with enforcing SELinux
+- **WHEN** restricted setup needs to build the guard on a rootless engine with enforcing SELinux and a prepared immutable toolchain
+- **THEN** the compiler can read the staged inputs and write its result with SELinux confinement active, networking disabled and a read-only container root filesystem
+- **AND** setup validates the static guard and its digest through the existing release checks before activation
+
+#### Scenario: Compiler failure or interruption
+- **WHEN** compilation fails or is interrupted before preparing a valid guard
+- **THEN** setup reports failure, removes the scratch files and cleans up only its own compiler container
+- **AND** the previously active release stays selected
+
+### Requirement: Setup labels wrapper-owned directories on SELinux hosts
+When the verified engine reports SELinux enabled, guided setup SHALL list in its plan the wrapper's state directories and toolchain library that lack a container-accessible label. When applying the basic plan or after explicit advanced apply consent, it SHALL give them the shared container label and report each change as a persistent preparation effect. Setup SHALL also label its own disposable smoke workspace, and SHALL never label operator workspaces.
+
+#### Scenario: Fresh setup on an SELinux host
+- **WHEN** the engine reports SELinux enabled and the state directories and toolchain library are in a home where confined containers cannot write or map files
+- **THEN** the setup plan lists those directories for container labeling
+- **AND** during apply setup labels them before the smoke check, the smoke session can write its configuration directory, and the preparation effects list each labeled directory
+
+#### Scenario: Directories already usable by containers
+- **WHEN** a state directory or the toolchain library already has the shared container label or lies on a filesystem mounted with a fixed context
+- **THEN** setup neither lists nor relabels it
+
+#### Scenario: Engine without SELinux
+- **WHEN** the engine reports SELinux disabled
+- **THEN** the plan lists no labeling and setup changes no label
+
+#### Scenario: Operator workspaces
+- **WHEN** setup prepares an installation
+- **THEN** no operator workspace or project directory is listed or labeled
+
+### Requirement: Portable host wrapper preferences for machine recovery
+When a host sandbox data directory is active, setup SHALL save versioned non-secret portable preferences (`schema_version: 1`: `wrapper`, `network`, `auth`, `state_mode`, `yolo`, `worktree`, budgets, `run_timeout`, `trust_ca`) atomically to `<host_root>/pi-container/preferences.json` upon activation. On a fresh machine with no guest `setup.json`, setup SHALL validate and load `preferences.json` to seed defaults without auto-migrating guest credentials.
+
+#### Scenario: Portable preferences saved on activation
+- **WHEN** setup activates a release with a host sandbox data directory active
+- **THEN** setup writes `<host_root>/pi-container/preferences.json` atomically with `schema_version: 1`, `wrapper: "pi-container"`, and only non-secret portable settings (omitting guest-local paths, image IDs, and credentials)
+
+#### Scenario: Fresh Podman Machine seeds defaults from host preferences
+- **WHEN** the Podman Machine was recreated so no guest `setup.json` exists, `<host_root>/pi-container/preferences.json` exists, and the operator runs `--container-setup` or `--container-advanced-setup`
+- **THEN** setup validates `preferences.json`, seeds the questionnaire defaults (including `state_mode` mapping to `<host_root>/pi-container/config` or `<host_root>/pi-container/state`, `worktree`, `auth`, and saved budgets/lifetime in advanced setup), and neither copies nor imports guest-local credentials
+
+#### Scenario: Malformed or untrusted host preferences refused
+- **WHEN** `<host_root>/pi-container/preferences.json` is a symlink, has an unsupported schema version, contains unknown fields, mismatches `pi-container`, or fails privacy validation
+- **THEN** setup fails naming `preferences.json` before mutating installation state or preparing images
+
+### Requirement: Post-setup saved toolchain restore prompt
+After setup activates a release and finishes re-verification while a host sandbox data directory is active, if `<host_root>/shared/toolchains/` holds saved recipes not installed in the guest library, setup SHALL list them and offer interactively to restore them. Declining or encountering a restore failure SHALL NOT fail or roll back the activated release.
+
+#### Scenario: Operator accepts post-setup toolchain restore
+- **WHEN** setup activates a release on a fresh machine while `<host_root>/shared/toolchains/` contains saved recipes absent from the guest library and the operator answers yes
+- **THEN** setup invokes `--container-toolchain restore` using the activated release so missing toolchains are installed in dependency order and verified against the new runtime image
+
+#### Scenario: Operator declines post-setup toolchain restore
+- **WHEN** saved host toolchain recipes are missing from the guest library and the operator declines the post-setup restore prompt
+- **THEN** setup completes normally, keeps the activated release ready, and prints `pi-container --container-toolchain restore` for later use
+
+#### Scenario: Restore failure does not roll back the activated sandbox
+- **WHEN** the operator accepts the post-setup restore prompt and one or more saved recipes fail to restore
+- **THEN** setup reports the restore failure and retry command, keeps the activated release ready, and does not roll back the sandbox installation
+
+#### Scenario: No prompt when all saved toolchains are already installed
+- **WHEN** no host recipe directory exists or every saved recipe under `<host_root>/shared/toolchains/` is already present in the guest library
+- **THEN** setup displays no toolchain restore prompt
+
+### Requirement: Basic setup questions and defaults
+Basic setup SHALL select provider networking, reuse a compatible saved Pi authentication method or default to `anthropic`, and require a verified launch service. It SHALL set the compatible `PI_CONTAINER_YOLO` value, which has no effect on Pi tool approvals, prompt for memory, CPU and process budgets, and use the CA trust choice captured by the desktop entry when available.
+
+#### Scenario: Basic setup with no saved settings
+- **WHEN** a first-time user accepts the basic defaults on an eligible engine
+- **THEN** the managed installation selects `anthropic-api`, shared state and the 4 GiB, 2 CPU and 512 process defaults
+- **AND** it preserves the credential-pending status when the Anthropic API key is absent
+
+#### Scenario: Basic setup after an advanced run
+- **WHEN** basic setup reruns with a saved non-provider mode and a valid Pi authentication method
+- **THEN** setup selects provider networking with that method and applies compatible saved choices for settings omitted by the basic workflow
+
+#### Scenario: No verified launch service
+- **WHEN** basic setup cannot verify a same-host rootless service
+- **THEN** it stops with guidance to resolve the service or choose unrestricted mode through advanced setup, before image preparation

@@ -1,7 +1,7 @@
 # Interactive sandbox setup
 
 The durable contract is [container-setup](../openspec/specs/container-setup/spec.md).
-It is copied unchanged from `sandbox-container` at tag `sandbox-ref-38`
+It is copied unchanged from `sandbox-container` at tag `sandbox-ref-57`
 (`setup/`); Pi values come from `agent/profile.json`. The archived change
 `openspec/changes/archive/<date>-add-container-setup/` retains the design, tasks
 and delta specifications.
@@ -16,14 +16,13 @@ available through `--container-help` without loading preferences or using Podman
 
 ## Choices and preparation
 
-The prompts cover network access, the API-key authentication method for online
-use, shared/fresh isolated state, permission bypass, worktree scope,
-host CA trust, installation/command paths and the Podman endpoint. The methods
-`anthropic`, `openai`, `gemini` and `openrouter` select the protected profiles
-`anthropic-api`, `openai-api`, `gemini-api` and `openrouter-api` from the
-packaged policy. Setup never asks for the key itself. First-run setup defaults
-to provider mode with the `anthropic` method, shared state, permission bypass
-off, current workspace only and CA trust off.
+Basic setup selects provider networking and defaults to `anthropic`, reusing
+a compatible saved method. It asks for resource budgets and CA trust and
+reuses the host CA selection when the desktop entry already collected it.
+Use `--container-advanced-setup` to choose another network mode, API method,
+state path, installation path, worktree scope or launch endpoint. The four
+methods select `anthropic-api`, `openai-api`, `gemini-api` or
+`openrouter-api` in the protected policy. Setup does not ask for API keys.
 
 Pi 1.5.2 has no tool-approval layer: its tools run without prompts and the
 container is the only boundary. The permission-bypass question is kept so the
@@ -36,7 +35,7 @@ and `.pi/mcp.json`. Use `--approve` for one invocation or use `/trust` in
 the Pi UI to save the decision in `~/.pi/agent/trust.json`.
 
 Accept defaults with Enter; invalid choices are requested again. Existing saved
-choices are offered for review on rerun, including offline and mirror modes.
+choices are offered for review in advanced setup, including offline and mirror modes.
 The managed launcher applies the saved network choice. A direct
 invocation with `PI_CONTAINER_NETWORK` unset or empty selects `provider`;
 without a protected installation or the saved provider settings it stops with
@@ -53,9 +52,10 @@ or at the default endpoint. It also checks whether a usable systemd user manager
 
 In a Podman machine distribution on WSL both checks succeed only inside the
 PID and mount namespaces of the machine's systemd, where the Windows entry runs
-setup ([Windows with Podman machine](#windows-with-podman-machine)). In a plain
+setup ([Windows with Podman machine](#desktop-podman-machine-setup)). In a plain
 `wsl.exe` shell of that distribution neither succeeds. When neither check
-succeeds, setup offers only unrestricted networking:
+succeeds, basic setup stops with guidance. Advanced setup offers only
+unrestricted networking:
 
 - it explains why, and asks `Continue with unrestricted networking?`, which
   defaults to no;
@@ -80,9 +80,9 @@ The setup plan lists the values. They are saved in schema 3 preferences and
 supplied by the managed launcher as `PI_CONTAINER_MEMORY_LIMIT`,
 `PI_CONTAINER_CPU_LIMIT`, `PI_CONTAINER_PIDS_LIMIT` and
 `PI_CONTAINER_RUN_TIMEOUT` unless those are exported. Smoke and
-qualification use the saved values. To change a budget, rerun setup; an
-exported different value makes restricted launches stop until
-`--container-qualify` is run with the same environment. Preferences saved by an
+qualification use the saved values. To change a budget, rerun setup; a
+managed restricted launch qualifies effective overrides as needed. A direct
+restricted launch needs matching evidence from explicit qualification. Preferences saved by an
 earlier release are upgraded: schema 1 gets the default budgets proposed, and
 schema 1 and 2 lose the removed host Podman delegation settings. Saved
 preferences that still enable delegation stop every managed launch with
@@ -195,20 +195,18 @@ private `qualification/` directory. A failed or interrupted candidate keeps the
 previous release selected. Authentication remains a separate status.
 
 Existing managed restricted installations must rerun setup and approve the
-prepared image refresh for `sandbox-ref-38`. The current guard revision
+prepared image refresh for `sandbox-ref-57`. The current guard revision
 `abi3-seccomp-mux-v2` and mux protocol 2 require matching relay and proxy code.
 Manually prepared installations can invoke `--container-qualify` after
 refreshing those components, with their explicit environment
 configuration; this command never starts an ordinary Pi session or grants
 maintenance. Help and unrestricted launches do not require a report.
 
-The toolchain library (`adopt-sandbox-ref-16`, updated in `adopt-sandbox-ref-36`)
-changes the wrapper and adds `setup/toolchains.py`, `setup/engine.py` and
-`setup/toolchain-catalog/` to the installed and qualified code, so rerun
-`--container-setup` after upgrading. Setup does not manage toolchains: the
-operator adds them with `--container-toolchain` (by catalog name or operator
-recipe path), and every session mounts the library read-only at `/toolchains`
-(see the README "Toolchains" section). `--container-toolchain add` pulls
+Use `--container-toolchain add <recipe.json>` with operator-provided files.
+Sessions mount the library read-only at `/toolchains`. Desktop setup can restore
+missing toolchains from saved recipes under `shared/toolchains` in the verified
+host sandbox root. See the [toolchain guide](toolchains.md).
+`--container-toolchain add` pulls
 digest-pinned images and downloads SHA-256-pinned HTTPS archives without
 maintenance consent, because it runs no code while fetching; it never builds an
 image, and image builds keep requiring `PI_CONTAINER_MAINTENANCE=1`. After it
@@ -305,17 +303,12 @@ gives a new profile and a new qualification identity.
 ### Dependency mirror profiles
 
 Use the managed host command `pi-container --container-mirror` with
-`list`, `add <name|profile.json>`, `remove <name>` or `verify [<name>]`.
+`list`, `add <profile.json>`, `remove <name>` or `verify [<name>]`.
 Verification probes each upstream over verified HTTPS. The protected shared
-library is `${XDG_DATA_HOME:-$HOME/.local/share}/sandbox-mirrors` inside the
-machine that runs the wrapper. Catalog names come from
-`setup/mirror-catalog/`: `rocky9`, the release-specific `al2023` and four
-opt-in (`default: false`) public language profiles, `maven-central`, `pypi`,
-`npm` and `crates-io`. Add one by name and check it with `verify`. The
-`maven3.9`, `python3.13`, `node24` and `rust` catalog toolchains declare the
-matching names in `registries`, and the `go` recipe declares `go` for an
-operator Go profile. `--container-toolchain add` prints a recipe's declared
-names and notes.
+library is `${XDG_DATA_HOME:-$HOME/.local/share}/sandbox-mirrors` on native
+Linux, or `shared/mirrors` under the verified desktop host sandbox root.
+Use explicit profile files from operator-controlled locations, including the
+[standalone toolchain kits](toolchains.md).
 
 Operator JSON profiles contain schema `1`, a name, a revision, a Boolean
 `default` and an `upstreams` array. Each upstream declares an `id`, an
@@ -333,7 +326,7 @@ On Linux and WSL, import from protected native paths outside the workspace,
 widened worktree and state mounts. On Windows, import a regular file on a
 mounted local drive outside those mounts and the Windows entry directory.
 The Windows entry sends the drive path to Podman Machine and saves the
-validated profile in the protected native library. For example, from a
+validated profile in the protected host-backed library. For example, from a
 project outside the Pi checkout:
 
 ```powershell
@@ -347,9 +340,8 @@ installed profiles by name using `.sandbox-mirrors.json` with a single
 array in its schema 2 recipe. The launcher snapshots the selections before
 start and prints active profile names and revisions. It warns about
 uninstalled names in `.sandbox-mirrors.json` and silently omits uninstalled
-names that only a toolchain's `registries` declare. Installed catalog
-toolchains keep their earlier `registries` and notes until
-`pi-container --container-toolchain add <name>` reinstalls them.
+names that only a toolchain's `registries` declare. Reinstall an existing toolchain using its explicit recipe path to update its
+declared registries and notes.
 
 The launcher sets `MAVEN_ARGS` (for example with `maven-central`),
 `PIP_INDEX_URL` (`pypi`), `npm_config_registry` (`npm`) and `GOPROXY` with
@@ -357,7 +349,7 @@ The launcher sets `MAVEN_ARGS` (for example with `maven-central`),
 active Cargo route (`crates-io`), use
 `cargo --config /opt/sandbox-egress/client/cargo.toml`.
 
-Go has no catalog profile, because approved `module_prefixes` are an operator
+Go profiles are operator-provided because approved `module_prefixes` are an operator
 trust decision. Public `https://proxy.golang.org/` does not serve
 `/sumdb/sum.golang.org/supported`, so a profile for it declares `sumdb` with
 `https://sum.golang.org/`. The mirror then answers `supported` locally with
@@ -406,7 +398,7 @@ Select that repository explicitly when refreshing metadata or installing a
 package. To reach the same endpoint from a nested container or build, use
 `--network=host` with the private session engine and a registered image.
 That joins the session's network namespace. For a split RPM repository such
-as Amazon Linux 2023, append the complete upstream base path from the catalog
+as Amazon Linux 2023, append the complete upstream base path from the selected profile
 to the local route so relative artifact links resolve through the mirror.
 
 ## Managed installation and launch
@@ -528,99 +520,29 @@ If rolling back across a command-path or dispatcher-protocol change, restore
 the matching command/configuration as well; changing only `current` does not
 recreate a retired command or adapt an older launch helper's interface.
 
-## Windows with Podman machine
+## Desktop Podman Machine setup
 
-On Windows, setup runs from the checkout through the PowerShell entry, in an
-interactive window:
+Use the [Apple Silicon guide](macos.md) or the [Windows guide](windows.md)
+for host prerequisites and machine controls. On Windows,
+`.\pi-container.ps1 --container-install` installs the managed command and
+runs setup from the installed copy. Both desktop entries use the dedicated
+`sandboxes` Podman Machine by default, collect host CA import before guest
+setup, and hold a machine session lock through qualification and execution.
+Stop another running Podman Machine before using the dedicated machine.
 
-```powershell
-.\pi-container.ps1 --container-setup
-```
+The active installation remains on native guest storage. The verified host
+sandbox root holds `pi-container/config`, `pi-container/state`,
+`pi-container/preferences.json`, `shared/.agents`, mirror profiles and saved
+toolchain recipes. A recreated machine can seed setup from the portable
+preferences and restore missing toolchains. Credentials are supplied by the
+operator and stay separate from the portable preferences. On Windows,
+`PI_NPM_CACHE_SIZE` must be listed in `PI_CONTAINER_ENV_VARS` to forward it.
 
-The entry first checks these things, and stops with status 1 when one fails:
+On an SELinux engine, qualification reads the selected CA bundle through a
+private labeled, read-only copy and records the digest of the bytes the probe
+read. The staged copy is removed after the probe succeeds or fails. The source
+bundle is preserved.
 
-- `pi-container.sh`, `launcher/core.sh`, `agent/launcher.sh` and
-  `launcher/windows/enter.sh` have LF line endings; the message names the
-  first file with CRLF and the command above;
-- the WSL distribution is registered: `podman-machine-default`, or
-  `PI_CONTAINER_WSL_DISTRO`;
-- the distribution is running: start the machine with Podman Desktop or
-  `podman machine start`. The entry never starts it with `wsl.exe`;
-- the user's runtime directory `/run/user/<uid>` exists and is writable in the
-  distribution. Podman creates it when it starts the machine. A distribution
-  that `wsl.exe` alone started lacks it, and no `podman` command works there
-  (status 125). Run `wsl --terminate podman-machine-default`, then start the
-  machine with Podman.
-
-It then runs `bash pi-container.sh --container-setup` inside that
-distribution as its user (`user`, or `PI_CONTAINER_WSL_USER`), starting in
-the checkout's drive mount, for example `/mnt/c/Work/pi-container`.
-
-Setup runs through the checkout's `launcher/windows/enter.sh`. The machine runs
-systemd, its user manager and the Podman service in PID and mount namespaces
-of their own; its login shells enter them with `/usr/local/bin/enterns`.
-The helper enters them the same way:
-
-- `sudo -n nsenter --target <systemd> --mount --pid`, then `sudo -n -u <user>`
-  back to the user;
-- the environment crosses `sudo` in a private file under `/run/user/<uid>`,
-  which the inner part reads and removes;
-- the working directory, the terminal and the exit status stay;
-- `XDG_RUNTIME_DIR` becomes `/run/user/<uid>`.
-
-The machine's user needs `sudo` without a password, which Podman machines
-provide; otherwise setup stops with status 1 and says so. Inside those
-namespaces setup and the machine's service share one rootless user namespace,
-and the service check and the user manager work as on Linux.
-
-No Windows variable is forwarded to setup, except `WRAPPER_WINDOWS_SETUP=1`.
-That marker makes setup leave out the Linux `PATH` guidance and the
-managed-command lines, and print that the Windows entry starts sessions; the
-entry then prints the exact command. The pending authentication step is for
-PowerShell too: setup asks to set the saved method's key, for example
-`$env:ANTHROPIC_API_KEY = '...'`, in PowerShell before `pi-container.ps1`. The
-entry forwards the four method keys by name. Pi's state stays in the machine
-user's `~/.pi` and `~/.agents` in shared state mode, separate from Pi on
-Windows. `PI_NPM_CACHE_SIZE` needs `PI_CONTAINER_ENV_VARS` from Windows; see
-[Windows with Podman machine](../README.md#windows-with-podman-machine).
-
-`.\pi-container.ps1 --container-install` runs the same checks, copies
-the checkout's setup inputs and Windows scripts into
-`%LOCALAPPDATA%\Programs\pi-container`, adds that folder to the user
-`PATH`, and then runs setup from that copy. Later, `pi-container
---container-setup` also runs from the installed copy, so the checkout can be
-deleted.
-
-Setup then works as on Linux:
-
-- the checkout on drvfs is only the source; the installation, the command and
-  the state go to the distribution's native storage, at the default paths
-  above;
-- setup finds the machine's own service at
-  `/run/user/<uid>/podman/podman.sock`, so it offers provider, offline, mirror
-  and unrestricted networking, with provider and the `anthropic` method as the
-  default (see [Choices and preparation](#choices-and-preparation));
-- host CA trust offers the machine's system bundle. On a network that
-  intercepts TLS, that bundle contains the interception CA only after
-  `podman machine set --import-native-ca` (Podman 6.0 or later), which fails
-  while the machine runs: stop it first. Podman then imports the CAs that
-  Windows trusts at every machine start and runs `update-ca-trust`. Run it
-  before setup, then answer yes to host CA trust and keep the proposed bundle;
-  otherwise pulls, builds and sessions fail certificate verification. The
-  README section
-  [Trusting a host CA on Windows](../README.md#trusting-a-host-ca-on-windows)
-  gives the commands;
-- the engine uses the `cgroupfs` manager: the memory and CPU budgets are not
-  enforced, and the process budget uses the process rlimit, as the launch
-  notices state;
-- the images are built by the machine's engine.
-
-After a successful setup the entry says to start sessions with
-`pi-container.ps1` from a project directory. A launch looks for the
-installation at `~/.local/lib/pi-container` in the distribution. When
-setup installed it elsewhere, set `PI_CONTAINER_WSL_INSTALLATION` to that
-absolute path. When the machine is recreated, the installation is gone, and a
-launch asks to rerun setup.
 
 ## Readiness and authentication
 

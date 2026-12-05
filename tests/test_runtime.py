@@ -132,7 +132,7 @@ class RuntimeTests(unittest.TestCase):
         parent.mkdir(parents=True, exist_ok=True)
         self.base = Path(tempfile.mkdtemp(prefix='pi-runtime-', dir=parent)).resolve()
         self.addCleanup(shutil.rmtree, self.base)
-        self.project = self.base / 'project with spaces'
+        self.project = self.base / ('project with spaces-' + uuid.uuid4().hex[:12])
         self.project.mkdir()
         # The synthetic home, with the default toolchain library, stays outside
         # the base so a worktree launch never exposes it through the workspace.
@@ -145,7 +145,9 @@ class RuntimeTests(unittest.TestCase):
                          'Select a native Linux PI_TEST_ROOT or use tests/run-runtime.sh')
         self.env = {k: v for k, v in os.environ.items()
                     if not k.startswith('PI_') and k not in ('CONTAINER_CONNECTION', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'GOOGLE_API_KEY', 'GITHUB_TOKEN')}
-        self.env.update(HOME=str(self.home), PI_CONTAINER_IMAGE=IMAGE,
+        native_tmp = self.home / 'session-tmp'
+        native_tmp.mkdir(mode=0o700)
+        self.env.update(HOME=str(self.home), TMPDIR=str(native_tmp), PI_CONTAINER_IMAGE=IMAGE,
                         PI_CONTAINER_NETWORK='unrestricted', PI_CONTAINER_MAINTENANCE='1')
 
     def shell(self, script, *options, **env):
