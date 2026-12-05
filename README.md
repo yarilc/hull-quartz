@@ -3,7 +3,7 @@
 
 *Hardened Unprivileged Landlock Launcher for Pi Coding Agent.*
 
-> `hull-quartz` is an independent project and is not affiliated with or endorsed by Earendil Works. Pi Coding Agent is named only to identify the software this launcher runs.
+> `hull-quartz` is an independent project and is not affiliated with or endorsed by Earendil Inc. or its affiliates. Pi Coding Agent is named only to identify the software this launcher runs.
 
 `hull-quartz` runs `pi` (Pi Coding Agent) inside a read-only, rootless Podman container with restricted networking (Landlock + seccomp), local qualification, resource budgets, a shared host toolchain library, optional dependency mirroring, and a private container engine for container-based tests.
 
