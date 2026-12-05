@@ -17,16 +17,16 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-WRAPPER = ROOT / 'pi-container.sh'
+WRAPPER = ROOT / 'hull-quartz.sh'
 FAKE = (ROOT / 'tests/fake_podman.py').read_text()
 sys.path.insert(0, str(ROOT / 'tests'))
 from test_launcher import build_inputs_hash, synthetic_install  # noqa: E402
 
 EXEC = '/usr/local/bin/pi'
-RELAY = ['/usr/bin/python3', '-I', '/opt/sandbox-egress/relay.py']
+RELAY = ['/usr/bin/python3', '-I', '/opt/hull-egress/relay.py']
 VERSION = (ROOT / '.version').read_text().splitlines()[0].strip()
 LABEL_HASH = build_inputs_hash(ROOT, ('.version', 'network/revisions.py'))
-NOTICE = 'PI_CONTAINER_YOLO has no effect: Pi has no tool-approval layer'
+NOTICE = 'HULL_QUARTZ_YOLO has no effect: Pi has no tool-approval layer'
 TRUE = ('1', 'true', 'TrUe', 'yes', 'YES')
 FALSE = ('', '0', 'false', 'FaLsE', 'no', 'nO')
 KEYS = {'anthropic-api': 'ANTHROPIC_API_KEY', 'openai-api': 'OPENAI_API_KEY',
@@ -40,7 +40,7 @@ RESTRICTED = ('PI_OFFLINE=1', 'PI_SKIP_VERSION_CHECK=1', 'PI_TELEMETRY=0')
 
 class WrapperTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix='pi-wrapper-', dir=os.environ.get('SANDBOX_TEST_TMPDIR'))
+        self.tmp = tempfile.TemporaryDirectory(prefix='pi-wrapper-', dir=os.environ.get('HULL_TEST_TMPDIR'))
         self.addCleanup(self.tmp.cleanup)
         self.base = Path(self.tmp.name).resolve()
         self.bin = self.base / 'bin'
@@ -53,9 +53,9 @@ class WrapperTests(unittest.TestCase):
         self.log = self.base / 'calls.jsonl'
         self.home = self.base / 'host-home'
         self.home.mkdir()
-        self.library = self.home / '.local/share/sandbox-toolchains'
+        self.library = self.home / '.local/share/hull-toolchains'
         self.env = {'PATH': str(self.bin) + ':' + os.environ['PATH'], 'HOME': str(self.home),
-                    'PI_CONTAINER_NETWORK': 'unrestricted', 'PI_CONTAINER_MAINTENANCE': '1',
+                    'HULL_QUARTZ_NETWORK': 'unrestricted', 'HULL_QUARTZ_MAINTENANCE': '1',
                     'FAKE_LABEL_HASH': LABEL_HASH, 'FAKE_LOG': str(self.log)}
 
     def run_wrapper(self, *args, wrapper=WRAPPER, **env):
@@ -110,21 +110,21 @@ class WrapperTests(unittest.TestCase):
     def test_help_documents_the_agent_variables_and_the_provider_hosts(self):
         # No Podman on PATH and no .version next to the entry script.
         install = self.base / 'help-install'
-        for name in ('pi-container.sh', 'launcher/core.sh', 'agent/launcher.sh'):
+        for name in ('hull-quartz.sh', 'launcher/core.sh', 'agent/launcher.sh'):
             (install / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, install / name)
-        result = subprocess.run(['/bin/bash', str(install / 'pi-container.sh'), '--container-help'],
+        result = subprocess.run(['/bin/bash', str(install / 'hull-quartz.sh'), '--hull-help'],
                                 cwd=self.project, env={'PATH': '/usr/bin:/bin', 'HOME': str(self.home)},
                                 text=True, capture_output=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
-        for text in ('PI_CONTAINER_YOLO', 'no tool-approval', 'container is the only boundary',
-                     "Pi's --approve trusts project-local files", 'PI_CONTAINER_GITCONFIG', 'PI_NPM_CACHE_SIZE',
-                     'default: 256M', *KEYS.values(), 'PI_CONTAINER_ENV_VARS lists them',
+        for text in ('HULL_QUARTZ_YOLO', 'no tool-approval', 'container is the only boundary',
+                     "Pi's --approve trusts project-local files", 'HULL_QUARTZ_GITCONFIG', 'HULL_QUARTZ_NPM_CACHE_SIZE',
+                     'default: 256M', *KEYS.values(), 'HULL_QUARTZ_ENV_VARS lists them',
                      'PI_OFFLINE=1, PI_SKIP_VERSION_CHECK=1', *(f'{p}: {h}' for p, h in HOSTS.items())):
             self.assertIn(text, result.stdout)
         for text in ('GEMINI_API_KEY', 'gemini-api', 'generativelanguage.googleapis.com'):
             self.assertNotIn(text, result.stdout)
-        self.assertLess(result.stdout.index('PI_CONTAINER_NETWORK'), result.stdout.index('PI_CONTAINER_YOLO'))
+        self.assertLess(result.stdout.index('HULL_QUARTZ_NETWORK'), result.stdout.index('HULL_QUARTZ_YOLO'))
         self.assertFalse(self.log.exists())
         self.assertEqual(sorted(p.name for p in self.home.iterdir()), [])
 
@@ -133,16 +133,16 @@ class WrapperTests(unittest.TestCase):
         baseline = self.stable(self.agent_create())
         for shell, value in itertools.product((False, True), TRUE + FALSE):
             with self.subTest(shell=shell, value=value):
-                options = ['--container-shell'] if shell else []
-                result = self.run_wrapper(*options, '-p', 'x', PI_CONTAINER_YOLO=value)
+                options = ['--hull-shell'] if shell else []
+                result = self.run_wrapper(*options, '-p', 'x', HULL_QUARTZ_YOLO=value)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stderr.count(NOTICE), 1 if value in TRUE and not shell else 0)
                 if not shell:
                     self.assertEqual(self.stable(self.agent_create()), baseline)
         for value in ('2', 'on', ' 1'):
             with self.subTest(invalid=value):
-                result = self.run_fresh(PI_CONTAINER_YOLO=value)
-                self.assert_refused_before_engine(result, 'PI_CONTAINER_YOLO')
+                result = self.run_fresh(HULL_QUARTZ_YOLO=value)
+                self.assert_refused_before_engine(result, 'HULL_QUARTZ_YOLO')
 
     def test_gitconfig_requires_the_exact_opt_in(self):
         target = self.base / 'dotfiles' / 'gitconfig'
@@ -151,56 +151,56 @@ class WrapperTests(unittest.TestCase):
         (self.home / '.gitconfig').symlink_to(target)
         for value in (None, 'true', 'yes', '', '0', '01'):
             with self.subTest(value=value):
-                result = self.run_wrapper(**({} if value is None else {'PI_CONTAINER_GITCONFIG': value}))
+                result = self.run_wrapper(**({} if value is None else {'HULL_QUARTZ_GITCONFIG': value}))
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertFalse(any('.gitconfig' in a for a in self.agent_create()))
                 self.assertNotIn('gitconfig', result.stderr)
-        result = self.run_wrapper(PI_CONTAINER_GITCONFIG='1')
+        result = self.run_wrapper(HULL_QUARTZ_GITCONFIG='1')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(f'{target}:/pi-home/.gitconfig:ro', self.options(self.agent_create(), '--volume'))
+        self.assertIn(f'{target}:/hull-home/.gitconfig:ro', self.options(self.agent_create(), '--volume'))
 
     def test_gitconfig_opt_in_without_a_regular_file(self):
-        result = self.run_wrapper(PI_CONTAINER_GITCONFIG='1')
-        self.assert_refused_before_engine(result, 'PI_CONTAINER_GITCONFIG=1', f'{self.home}/.gitconfig')
+        result = self.run_wrapper(HULL_QUARTZ_GITCONFIG='1')
+        self.assert_refused_before_engine(result, 'HULL_QUARTZ_GITCONFIG=1', f'{self.home}/.gitconfig')
         (self.home / '.gitconfig').mkdir()
-        result = self.run_wrapper(PI_CONTAINER_GITCONFIG='1')
-        self.assert_refused_before_engine(result, 'PI_CONTAINER_GITCONFIG=1')
+        result = self.run_wrapper(HULL_QUARTZ_GITCONFIG='1')
+        self.assert_refused_before_engine(result, 'HULL_QUARTZ_GITCONFIG=1')
         (self.home / '.gitconfig').rmdir()
         (self.home / '.gitconfig').symlink_to(self.base / 'missing')
-        result = self.run_wrapper(PI_CONTAINER_GITCONFIG='1')
-        self.assert_refused_before_engine(result, 'PI_CONTAINER_GITCONFIG=1')
+        result = self.run_wrapper(HULL_QUARTZ_GITCONFIG='1')
+        self.assert_refused_before_engine(result, 'HULL_QUARTZ_GITCONFIG=1')
         (self.home / '.gitconfig').unlink()
         colon = self.base / 'dot:files'
         colon.write_text('[user]\n name = Test\n')
         (self.home / '.gitconfig').symlink_to(colon)
-        result = self.run_wrapper(PI_CONTAINER_GITCONFIG='1')
-        self.assert_refused_before_engine(result, 'PI_CONTAINER_GITCONFIG=1', 'colon', str(colon))
+        result = self.run_wrapper(HULL_QUARTZ_GITCONFIG='1')
+        self.assert_refused_before_engine(result, 'HULL_QUARTZ_GITCONFIG=1', 'colon', str(colon))
 
     def test_npm_cache_tmpfs(self):
         for size, expected in ((None, '256M'), ('', '256M'), ('1g', '1g'), ('64k', '64k')):
             with self.subTest(size=size):
-                result = self.run_wrapper(**({} if size is None else {'PI_NPM_CACHE_SIZE': size}))
+                result = self.run_wrapper(**({} if size is None else {'HULL_QUARTZ_NPM_CACHE_SIZE': size}))
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertIn(f'/pi-home/.npm:rw,noexec,nosuid,nodev,mode=0700,U,size={expected}',
+                self.assertIn(f'/hull-home/.npm:rw,noexec,nosuid,nodev,mode=0700,U,size={expected}',
                               self.options(self.agent_create(), '--tmpfs'))
         for size in ('lots', '0M', '256', '-1g', '1t', '1000000m'):
             with self.subTest(invalid=size):
-                result = self.run_fresh(PI_NPM_CACHE_SIZE=size)
-                self.assert_refused_before_engine(result, 'PI_NPM_CACHE_SIZE')
+                result = self.run_fresh(HULL_QUARTZ_NPM_CACHE_SIZE=size)
+                self.assert_refused_before_engine(result, 'HULL_QUARTZ_NPM_CACHE_SIZE')
 
     def test_npm_cache_below_an_isolated_home(self):
         state = self.base / 'isolated'
-        result = self.run_wrapper(PI_CONTAINER_STATE_DIR=str(state))
+        result = self.run_wrapper(HULL_QUARTZ_STATE_DIR=str(state))
         self.assertEqual(result.returncode, 0, result.stderr)
         create = self.agent_create()
-        self.assertIn(f'{state}:/pi-home:rw', self.options(create, '--volume'))
-        self.assertIn('/pi-home/.npm:rw,noexec,nosuid,nodev,mode=0700,U,size=256M', self.options(create, '--tmpfs'))
+        self.assertIn(f'{state}:/hull-home:rw', self.options(create, '--volume'))
+        self.assertIn('/hull-home/.npm:rw,noexec,nosuid,nodev,mode=0700,U,size=256M', self.options(create, '--tmpfs'))
 
     def test_pi_version_from_the_installation(self):
         # Former Bun variables change nothing: PI_VERSION is the only build argument.
         for former in ({}, {'PI_ENABLE_BUN': '1', 'PI_BUN_VERSION': 'bun-v1.2.0'}):
             with self.subTest(former=former):
-                result = self.run_wrapper('--container-build', **former)
+                result = self.run_wrapper('--hull-build', **former)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 build = next(c for c in self.calls() if c[0] == 'build')
                 self.assertEqual(self.options(build, '--build-arg'), ['PI_VERSION=' + VERSION])
@@ -212,7 +212,7 @@ class WrapperTests(unittest.TestCase):
                 version.unlink(missing_ok=True)
                 if content is not None:
                     version.write_text(content)
-                for args in (('--container-build',), ('-p', 'x')):
+                for args in (('--hull-build',), ('-p', 'x')):
                     result = self.run_wrapper(*args, wrapper=install / WRAPPER.name)
                     self.assertEqual(result.returncode, 1, result.stderr)
                     self.assertIn('.version is missing or empty', result.stderr)
@@ -228,7 +228,7 @@ class WrapperTests(unittest.TestCase):
             self.assertNotIn(name, environment)
         self.assertFalse(any(e.startswith(('PI_OFFLINE', 'PI_TELEMETRY', 'PI_SKIP_VERSION_CHECK'))
                              for e in environment))
-        result = self.run_wrapper('-p', 'x', PI_CONTAINER_ENV_VARS='ANTHROPIC_API_KEY PI_TELEMETRY',
+        result = self.run_wrapper('-p', 'x', HULL_QUARTZ_ENV_VARS='ANTHROPIC_API_KEY PI_TELEMETRY',
                                   PI_TELEMETRY='1', **keys)
         self.assertEqual(result.returncode, 0, result.stderr)
         create = self.agent_create()
@@ -250,7 +250,7 @@ class WrapperTests(unittest.TestCase):
         result = self.run_wrapper('-p', 'x', wrapper=wrapper)
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn('is stale for the current build inputs', result.stderr)
-        self.assertIn('--container-build', result.stderr)
+        self.assertIn('--hull-build', result.stderr)
         self.assertFalse(any(call[0] in ('create', 'build', 'pull') for call in self.calls()))
 
 
@@ -275,20 +275,20 @@ class RestrictedTests(WrapperTests):
                            })}
 
     def run_offline(self, *args, **env):
-        return self.run_wrapper(*args, wrapper=self.wrapper, PI_CONTAINER_NETWORK='offline',
+        return self.run_wrapper(*args, wrapper=self.wrapper, HULL_QUARTZ_NETWORK='offline',
                                 **(self.restricted | env))
 
     def run_provider(self, *args, profile='anthropic-api', **env):
-        return self.run_wrapper(*args, wrapper=self.wrapper, PI_CONTAINER_NETWORK='provider',
-                                PI_CONTAINER_NETWORK_PROFILE=profile,
-                                PI_CONTAINER_NETWORK_POLICY=str(self.policy),
-                                PI_CONTAINER_NETWORK_RUNTIME_DIR=str(self.runtime),
-                                PI_CONTAINER_EGRESS_IMAGE='sha256:' + 'e' * 64, **(self.restricted | env))
+        return self.run_wrapper(*args, wrapper=self.wrapper, HULL_QUARTZ_NETWORK='provider',
+                                HULL_QUARTZ_NETWORK_PROFILE=profile,
+                                HULL_QUARTZ_NETWORK_POLICY=str(self.policy),
+                                HULL_QUARTZ_NETWORK_RUNTIME_DIR=str(self.runtime),
+                                HULL_QUARTZ_EGRESS_IMAGE='sha256:' + 'e' * 64, **(self.restricted | env))
 
     def run_mirror(self, *args, **env):
-        return self.run_wrapper(*args, wrapper=self.wrapper, PI_CONTAINER_NETWORK='mirror',
-                                PI_CONTAINER_NETWORK_RUNTIME_DIR=str(self.runtime),
-                                PI_CONTAINER_EGRESS_IMAGE='sha256:' + 'e' * 64, **(self.restricted | env))
+        return self.run_wrapper(*args, wrapper=self.wrapper, HULL_QUARTZ_NETWORK='mirror',
+                                HULL_QUARTZ_NETWORK_RUNTIME_DIR=str(self.runtime),
+                                HULL_QUARTZ_EGRESS_IMAGE='sha256:' + 'e' * 64, **(self.restricted | env))
 
     def tail(self, create):
         """The application after the guard's mode separator and any relay arguments."""
@@ -317,7 +317,7 @@ class RestrictedTests(WrapperTests):
         for run in (self.run_offline, self.run_provider):
             with self.subTest(mode=run.__name__):
                 result = run('-p', 'x', PI_OFFLINE='0', PI_TELEMETRY='1',
-                             PI_CONTAINER_ENV_VARS='PI_OFFLINE PI_SKIP_VERSION_CHECK PI_TELEMETRY')
+                             HULL_QUARTZ_ENV_VARS='PI_OFFLINE PI_SKIP_VERSION_CHECK PI_TELEMETRY')
                 self.assertEqual(result.returncode, 0, result.stderr)
                 create = self.agent_create()
                 self.assertIn(f'{self.library}:/toolchains:ro,nosuid,nodev', self.options(create, '--volume'))
@@ -338,7 +338,7 @@ class RestrictedTests(WrapperTests):
 
     def test_mirror_keeps_pi_settings_and_native_arguments(self):
         names = 'HTTPS_PROXY SSL_CERT_FILE PI_OFFLINE PI_SKIP_VERSION_CHECK PI_TELEMETRY'
-        result = self.run_mirror('-p', 'hello world', '', PI_CONTAINER_ENV_VARS=names,
+        result = self.run_mirror('-p', 'hello world', '', HULL_QUARTZ_ENV_VARS=names,
                                  HTTPS_PROXY='http://host.example.test:8080', SSL_CERT_FILE='/host/ca.pem',
                                  PI_OFFLINE='0', PI_SKIP_VERSION_CHECK='0', PI_TELEMETRY='1')
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -359,7 +359,7 @@ class RestrictedTests(WrapperTests):
             with self.subTest(profile=profile):
                 # Another profile's key listed for forwarding is skipped with a notice.
                 other = next(name for name in KEYS.values() if name != key)
-                result = self.run_provider('-p', 'x', profile=profile, PI_CONTAINER_ENV_VARS=other)
+                result = self.run_provider('-p', 'x', profile=profile, HULL_QUARTZ_ENV_VARS=other)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn(f'network profile={profile}', result.stderr)
                 create = self.agent_create()
@@ -372,16 +372,16 @@ class RestrictedTests(WrapperTests):
     def test_restricted_shell_and_probe_receive_no_yolo_notice(self):
         for run in (self.run_offline, self.run_provider):
             with self.subTest(mode=run.__name__):
-                result = run('--container-shell', '-c', 'echo ok', PI_CONTAINER_YOLO='1')
+                result = run('--hull-shell', '-c', 'echo ok', HULL_QUARTZ_YOLO='1')
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(self.tail(self.agent_create()), ['/bin/bash', '-c', 'echo ok'])
                 self.assertNotIn(NOTICE, result.stderr)
-                result = run('-p', 'x', PI_CONTAINER_YOLO='1')
+                result = run('-p', 'x', HULL_QUARTZ_YOLO='1')
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stderr.count(NOTICE), 1)
         for filename in ('qualification_probe.py', 'qualification_runtime.py'):
             shutil.copyfile(ROOT / 'network' / filename, self.wrapper.parent / 'network' / filename)
-        phase = self.base / ('.pi-container-qualification-' + 'e' * 32 + '-test') / 'isolated'
+        phase = self.base / ('.hull-quartz-qualification-' + 'e' * 32 + '-test') / 'isolated'
         project, home = phase / 'project', phase / 'home'
         for directory in (phase.parent, phase, project, home):
             directory.mkdir(mode=0o700)
@@ -389,12 +389,12 @@ class RestrictedTests(WrapperTests):
         request.write_text('{}')
         request.chmod(0o600)
         self.project = project
-        result = self.run_offline('--container-qualify-probe', PI_CONTAINER_YOLO='1',
-                                  PI_CONTAINER_STATE_DIR=str(phase / 'state'),
-                                  PI_CONTAINER_QUALIFICATION_INPUT=str(request), HOME=str(home))
+        result = self.run_offline('--hull-qualify-probe', HULL_QUARTZ_YOLO='1',
+                                  HULL_QUARTZ_STATE_DIR=str(phase / 'state'),
+                                  HULL_QUARTZ_QUALIFICATION_INPUT=str(request), HOME=str(home))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.tail(self.agent_create()), ['/usr/bin/python3', '-I',
-                                                          '/opt/sandbox-egress/qualification_probe.py', 'probe'])
+                                                          '/opt/hull-egress/qualification_probe.py', 'probe'])
         self.assertNotIn(NOTICE, result.stderr)
 
     # The unrestricted cases of the parent class run once, there.

@@ -2,7 +2,7 @@
 
 # Changelog
 
-All notable changes to pi-container are documented here.
+All notable changes to hull-quartz are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
@@ -15,34 +15,34 @@ for the wrapper script (distinct from the Pi Coding Agent version in `.version`)
 - OpenCode Zen provider method (`opencode-zen`, `OPENCODE_API_KEY`, host
   `opencode.ai`). Basic setup offers `anthropic`, `openai`, `openrouter` and
   `opencode-zen`, the same methods as OpenCode.
-- Adopt `sandbox-ref-38`. Go mirror profiles can declare a separate
+- Adopt `hull-ref-38`. Go mirror profiles can declare a separate
   `sum.golang.org` checksum database origin, so public `proxy.golang.org`
   works with checksum verification and narrow module prefixes. The mirror
   catalog adds the opt-in `maven-central`, `pypi`, `npm` and `crates-io`
   profiles, and the language toolchain recipes name them in `registries`.
-  `--container-toolchain add` prints a recipe's profile names and notes. Rerun
+  `--hull-toolchain add` prints a recipe's profile names and notes. Rerun
   guided setup and approve the prepared image refresh.
-- Adopt `sandbox-ref-37` and add read-only dependency mirrors in mirror and
-  provider sessions. Manage approved profiles with `--container-mirror` on
+- Adopt `hull-ref-37` and add read-only dependency mirrors in mirror and
+  provider sessions. Manage approved profiles with `--hull-mirror` on
   Linux and Windows. Refresh prepared images and qualification for existing
   restricted installations through guided setup.
-- Guided setup: `--container-setup` (interactive, used alone) prepares a
+- Guided setup: `--hull-setup` (interactive, used alone) prepares a
   protected installation, images and guard under reviewed maintenance consent,
-  qualification and a managed launcher at `~/.local/bin/pi-container`. Setup
+  qualification and a managed launcher at `~/.local/bin/hull-quartz`. Setup
   builds the runtime image through the wrapper (`install.runtime_build`) and
   installs `.version` (`install.files`); the shared code is at
-  `claude-container` tag `sandbox-ref-8`.
+  `hull-amber` tag `hull-ref-8`.
 - Podman's successful `Should restart: false` stderr line is reclassified as
   informational through the shared diagnostics filter.
-- Network modes: `PI_CONTAINER_NETWORK=offline|provider|unrestricted`, enforced
+- Network modes: `HULL_QUARTZ_NETWORK=offline|provider|unrestricted`, enforced
   in offline and provider modes by the native guard and the external egress
-  proxy shared with `claude-container` (tag `sandbox-ref-8`), with
-  `--container-qualify`, opt-in host CA trust (`PI_CONTAINER_TRUST_HOST_CA`,
-  `PI_CONTAINER_CA_BUNDLE`) and `PI_CONTAINER_CONFIG_DIR`.
+  proxy shared with `hull-amber` (tag `hull-ref-8`), with
+  `--hull-qualify`, opt-in host CA trust (`HULL_QUARTZ_TRUST_HOST_CA`,
+  `HULL_QUARTZ_CA_BUNDLE`) and `HULL_QUARTZ_CONFIG_DIR`.
 - Provider profiles `anthropic-api`, `openai-api`, `gemini-api` and
   `openrouter-api`; each forwards only its key in provider mode.
 
-- `PI_CONTAINER_STATE_DIR` keeps `.pi` and `.agents` in a private directory
+- `HULL_QUARTZ_STATE_DIR` keeps `.pi` and `.agents` in a private directory
   separate from the host's everyday state.
 - `tests/test_image_pins.py` checks that every image input is pinned.
 
@@ -50,8 +50,8 @@ for the wrapper script (distinct from the Pi Coding Agent version in `.version`)
 - `PI_PODMAN_SOCKET` for verified remapped same-host service access.
 - Synthetic protocol/lifecycle regressions and credential-free real rootless
   acceptance with a disposable tooling runner and native Linux state.
-- Containers are now automatically named `<basename>-<N>` (e.g. `pi-container-0`,
-  `pi-container-1`). Reservation uses atomic create above the highest bounded
+- Containers are now automatically named `<basename>-<N>` (e.g. `hull-quartz-0`,
+  `hull-quartz-1`). Reservation uses atomic create above the highest bounded
   decimal suffix across running and stopped containers, with at most 20
   collision attempts and no replacement.
 - `PI_ENABLE_BUN=1`: bake the [Bun](https://bun.sh/) runtime into the image
@@ -72,16 +72,16 @@ for the wrapper script (distinct from the Pi Coding Agent version in `.version`)
 
 ### Changed
 
-- Shared files from `sandbox-container` tag `sandbox-ref-36`
-  (`adopt-sandbox-ref-36`). Every installation runs `--container-setup` again.
+- Shared files from `hull-core` tag `hull-ref-36`
+  (`adopt-hull-ref-36`). Every installation runs `--hull-setup` again.
   Visible changes:
-  - **BREAKING:** host Podman delegation (`PI_CONTAINER_PODMAN=1`,
-    `PI_CONTAINER_PODMAN_SOCKET`) is removed in every mode. Exact
-    `PI_CONTAINER_PODMAN=1` stops launches and build-only refreshes before engine
+  - **BREAKING:** host Podman delegation (`HULL_QUARTZ_PODMAN=1`,
+    `HULL_QUARTZ_PODMAN_SOCKET`) is removed in every mode. Exact
+    `HULL_QUARTZ_PODMAN=1` stops launches and build-only refreshes before engine
     queries with migration guidance pointing to image toolchains; other values
-    are ignored, and rerunning `--container-setup` migrates saved preferences
+    are ignored, and rerunning `--hull-setup` migrates saved preferences
     to schema 3 without delegation settings;
-  - private session container engine (`localhost/pi-container-engine:latest`)
+  - private session container engine (`localhost/hull-quartz-engine:latest`)
     for sessions when the enabled toolchain library holds at least one image
     toolchain, reachable on `tcp://127.0.0.1:2375` (`CONTAINER_HOST` and
     `DOCKER_HOST`) inside the session's network namespace, mounting only the
@@ -91,21 +91,21 @@ for the wrapper script (distinct from the Pi Coding Agent version in `.version`)
   - shipped release toolchain catalog (`java21`, `maven3.9`, `go`, `node24`,
     `python3.13`, `rust`), host-side HTTPS archive downloads and image pulls
     without maintenance consent, image-only and mixed toolchain recipes,
-    Windows drive-path translation for `--container-toolchain add`, and
-    automatic toolchain re-verification during `--container-setup`;
+    Windows drive-path translation for `--hull-toolchain add`, and
+    automatic toolchain re-verification during `--hull-setup`;
   - process rlimit fallback is set inside each container by its first process
     rather than via `--ulimit nproc`, so other containers of the user do not
     consume the session's or proxy's budget;
   - guarded terminal availability probing (`tests/guard_terminal_probe.py`) and
     portable runtime tests.
-- Shared files from `sandbox-container` tag `sandbox-ref-28`
-  (`adopt-sandbox-ref-28`). Every installation runs `--container-setup` again.
+- Shared files from `hull-core` tag `hull-ref-28`
+  (`adopt-hull-ref-28`). Every installation runs `--hull-setup` again.
   Visible changes:
-  - `pi-container.ps1` starts Pi from PowerShell on Windows, inside a Podman
+  - `hull-quartz.ps1` starts Pi from PowerShell on Windows, inside a Podman
     machine (WSL provider), in every network mode prepared by setup and
-    without Podman delegation; `--container-install` adds it as a command.
-    From Windows, `PI_NPM_CACHE_SIZE` reaches a session only when
-    `PI_CONTAINER_ENV_VARS` lists it;
+    without Podman delegation; `--hull-install` adds it as a command.
+    From Windows, `HULL_QUARTZ_NPM_CACHE_SIZE` reaches a session only when
+    `HULL_QUARTZ_ENV_VARS` lists it;
   - cgroup budgets count as enforced only with the `systemd` cgroup manager;
     with `cgroupfs` the memory and CPU budgets are announced as not enforced;
   - without the `pids` controller, the process budget uses a process rlimit
@@ -118,18 +118,18 @@ for the wrapper script (distinct from the Pi Coding Agent version in `.version`)
   and changed extension APIs.
   [Pi 1.5.2 changelog](https://github.com/earendil-works/pi/blob/v1.5.2/packages/coding-agent/CHANGELOG.md)
 
-- Shared launcher core (`adopt-sandbox-ref-25`): `pi-container.sh` is the thin
-  entry script of `sandbox-container` tag `sandbox-ref-25`, which runs the
+- Shared launcher core (`adopt-hull-ref-25`): `hull-quartz.sh` is the thin
+  entry script of `hull-core` tag `hull-ref-25`, which runs the
   shared `launcher/core.sh` with Pi's agent part `agent/launcher.sh`.
   `agent/profile.json` drops `install.runtime_build`. Every installation runs
-  `--container-setup` again. Visible changes:
-  - an unset or empty `PI_CONTAINER_NETWORK` selects `provider`, which stops
+  `--hull-setup` again. Visible changes:
+  - an unset or empty `HULL_QUARTZ_NETWORK` selects `provider`, which stops
     with setup guidance without the provider settings;
-  - `PI_ENV_VARS` is now `PI_CONTAINER_ENV_VARS` (an invalid name stops the
-    launch), and `PI_READONLY_CONFIG` is now `PI_CONTAINER_READONLY_STATE`
+  - `PI_ENV_VARS` is now `HULL_QUARTZ_ENV_VARS` (an invalid name stops the
+    launch), and `PI_READONLY_CONFIG` is now `HULL_QUARTZ_READONLY_STATE`
     (`1`, `true` or `yes`);
   - unrestricted sessions forward `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`,
-    `GEMINI_API_KEY` or `OPENROUTER_API_KEY` only when `PI_CONTAINER_ENV_VARS`
+    `GEMINI_API_KEY` or `OPENROUTER_API_KEY` only when `HULL_QUARTZ_ENV_VARS`
     lists it;
   - `EDITOR` and `VISUAL` are always `nano`; `TERM`, `COLORTERM`, `LANG` and
     `LC_ALL` are forwarded when set, and unrestricted sessions also forward
@@ -138,55 +138,55 @@ for the wrapper script (distinct from the Pi Coding Agent version in `.version`)
     mounts; `/run` (32 MiB) is not writable by the session user;
   - a signal starts shutdown at once, also during creation, within one
     20-second deadline;
-  - `--container-shell` passes its arguments to Bash, and
-    `--container-build --container-shell` is the build-only operation;
+  - `--hull-shell` passes its arguments to Bash, and
+    `--hull-build --hull-shell` is the build-only operation;
   - the `build-inputs-hash` label follows the core's rule, so earlier images
     are stale once; builds pull the exact base first and have no timeout;
   - a successful create whose CID record is empty starts the session with the
     ID that `podman create` printed;
-  - the `PI_CONTAINER_YOLO` notice no longer names a Pi version.
-- Shared files now come from `claude-container` tag `sandbox-ref-10`, and
+  - the `HULL_QUARTZ_YOLO` notice no longer names a Pi version.
+- Shared files now come from `hull-amber` tag `hull-ref-10`, and
   `agent/profile.json` sets `native.private_shared_dirs: true`. Setup now
   refuses a non-private `~/.agents` before image work, instead of failing later
   in the smoke check with only `exit 1`. A failed smoke check shows the
   wrapper's sanitized stderr, and refusals name the reason and the `chmod 700`
   fix. Existing installations requalify on their next setup.
-- **Breaking:** `--container-build` used alone now rebuilds the image and
+- **Breaking:** `--hull-build` used alone now rebuilds the image and
   exits; add Pi arguments (for example `--version`) to rebuild and start.
-- **Breaking:** `PI_CONTAINER_YOLO` accepts only `0`, `1`, `true`, `false`,
+- **Breaking:** `HULL_QUARTZ_YOLO` accepts only `0`, `1`, `true`, `false`,
   `yes` or `no`; an enabled value warns that it has no effect yet, and a
   disabled value is silent.
-- A launch without `PI_CONTAINER_NETWORK` now stops with `setup required:`
-  guidance naming `--container-setup`.
+- A launch without `HULL_QUARTZ_NETWORK` now stops with `setup required:`
+  guidance naming `--hull-setup`.
 - The engine-query failure message uses the shared wording
   (`cannot query Podman or invalid engine response`).
-- **Breaking:** every launch needs `PI_CONTAINER_NETWORK`; set `unrestricted`
+- **Breaking:** every launch needs `HULL_QUARTZ_NETWORK`; set `unrestricted`
   for the previous networking.
 - **Breaking:** `PI_NETWORK` is removed (`none` becomes
-  `PI_CONTAINER_NETWORK=offline`).
+  `HULL_QUARTZ_NETWORK=offline`).
 - **Breaking:** image builds, including the automatic build of a missing image,
-  require `PI_CONTAINER_MAINTENANCE=1`; the image also copies
+  require `HULL_QUARTZ_MAINTENANCE=1`; the image also copies
   `network/relay.py` and `network/mux.py`, so existing images are stale.
-- The default image name is `localhost/pi-container`; an empty
-  `PI_CONTAINER_STATE_DIR` selects shared state.
+- The default image name is `localhost/hull-quartz`; an empty
+  `HULL_QUARTZ_STATE_DIR` selects shared state.
 
 - **Breaking:** the image is pinned: digest base, the toolset shared with the
   other wrappers (including the Podman client and OpenSpec 1.16.0), Pi from
   `.version`, and optional Bun installed from npm as `bun@1.3.14`. The
   `curl | bash` Bun installer and the `INSTALL_PODMAN` variant are gone.
 - **Breaking:** a stale image stops the launch with a message naming
-  `--container-build` instead of rebuilding automatically; a missing image
+  `--hull-build` instead of rebuilding automatically; a missing image
   still builds.
-- **Breaking:** sessions use `HOME=/pi-home`, with `~/.pi`, `~/.agents`, the
+- **Breaking:** sessions use `HOME=/hull-home`, with `~/.pi`, `~/.agents`, the
   npm cache and the opted-in gitconfig mounted below it.
 
-- **Breaking:** wrapper settings use the common `PI_CONTAINER_*` names
-  (`PI_CONTAINER_IMAGE`, `PI_CONTAINER_PODMAN`, `PI_CONTAINER_PODMAN_SOCKET`,
-  `PI_CONTAINER_MEMORY_LIMIT`, `PI_CONTAINER_CPU_LIMIT`,
-  `PI_CONTAINER_PIDS_LIMIT`, `PI_CONTAINER_RUN_TIMEOUT`,
-  `PI_CONTAINER_ALLOW_UNSAFE_WORKSPACE`); conflicting old and new values fail.
+- **Breaking:** wrapper settings use the common `HULL_QUARTZ_*` names
+  (`HULL_QUARTZ_IMAGE`, `HULL_QUARTZ_PODMAN`, `HULL_QUARTZ_PODMAN_SOCKET`,
+  `HULL_QUARTZ_MEMORY_LIMIT`, `HULL_QUARTZ_CPU_LIMIT`,
+  `HULL_QUARTZ_PIDS_LIMIT`, `HULL_QUARTZ_RUN_TIMEOUT`,
+  `HULL_QUARTZ_ALLOW_UNSAFE_WORKSPACE`); conflicting old and new values fail.
 - **Breaking:** budgets and the lifetime are validated before any engine
-  query with the claude-container `sandbox-ref-2` rules; empty or malformed
+  query with the hull-amber `hull-ref-2` rules; empty or malformed
   values fail. The created container is inspected and started only when the
   engine applied the budgets.
 - **Breaking:** the sensitive-workspace guard also refuses `/tmp` and
@@ -196,7 +196,7 @@ for the wrapper script (distinct from the Pi Coding Agent version in `.version`)
   the other wrappers and state that Pi has no tool-approval layer.
 
 - **Breaking:** `~/.gitconfig` is no longer mounted by default. Set exact
-  `PI_CONTAINER_GITCONFIG=1` to mount it read-only from its physical file; a
+  `HULL_QUARTZ_GITCONFIG=1` to mount it read-only from its physical file; a
   notice is printed while it exists and no gitconfig variable is set.
 
 - Require verified Linux rootless launch and delegated engines; remove the
@@ -214,8 +214,8 @@ for the wrapper script (distinct from the Pi Coding Agent version in `.version`)
   inputs are pinned in the Containerfile.
 - `PI_IMAGE_NAME`, `PI_ENABLE_PODMAN`, `PI_PODMAN_SOCKET`, `PI_MEMORY_LIMIT`,
   `PI_CPU_LIMIT`, `PI_PIDS_LIMIT`, `PI_RUN_TIMEOUT` and `PI_ALLOW_UNSAFE_PWD`:
-  use the `PI_CONTAINER_*` names; each prints a warning.
-- `PI_MOUNT_GITCONFIG`: use `PI_CONTAINER_GITCONFIG=1`. `1` still mounts and
+  use the `HULL_QUARTZ_*` names; each prints a warning.
+- `PI_MOUNT_GITCONFIG`: use `HULL_QUARTZ_GITCONFIG=1`. `1` still mounts and
   `0` does not, with a warning; conflicting values are errors.
 
 ### Removed
@@ -234,7 +234,7 @@ for the wrapper script (distinct from the Pi Coding Agent version in `.version`)
   and `PI_ENABLE_BUN` and `PI_BUN_VERSION` have no effect and print no
   warning. Setup never built a Bun image, and qualification could not accept
   one. The staleness hash no longer includes a Bun selection, so existing
-  images are stale once: rerun `--container-setup`.
+  images are stale once: rerun `--hull-setup`.
 - GitHub pipelines (`remove-github-pipelines`): `.github/workflows/ci.yml`,
   `.github/dependabot.yml` and `.trivyignore`, as in the other sandbox
   wrappers. Lints and tests run locally with the commands in `AGENTS.md`, and

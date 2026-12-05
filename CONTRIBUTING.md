@@ -1,10 +1,10 @@
 # Contributing
 
-Thanks for your interest in pi-container!
+Thanks for your interest in hull-quartz!
 
 ## Project Scope
 
-pi-container is a thin wrapper that runs the Pi Coding Agent inside a Podman
+hull-quartz is a thin wrapper that runs the Pi Coding Agent inside a Podman
 container. Its primary concerns are:
 
 - **Security:** the wrapper must not weaken the container isolation boundary.
@@ -33,7 +33,7 @@ container. Its primary concerns are:
 
 # Real wrapper acceptance from disposable native Linux storage
 # Build your selected image first
-PI_CONTAINER_IMAGE=localhost/pi-container ./tests/run-runtime.sh
+HULL_QUARTZ_IMAGE=localhost/hull-quartz ./tests/run-runtime.sh
 
 # Wrapper and restricted-mode suites
 bash tests/run-runtime.sh --wrapper    # Pi wrapper tests
@@ -42,8 +42,8 @@ bash tests/run-runtime.sh --guard      # guard fixtures (toolchain image require
 ```
 
 `launcher/`, `network/`, `setup/` and the shared tests are copied unchanged
-from `sandbox-container` (tag `sandbox-ref-59`); never edit them here. Fix a
-defect in `sandbox-container` first, then copy the files again and update the
+from `hull-core` (tag `hull-ref-1`); never edit them here. Fix a
+defect in `hull-core` first, then copy the files again and update the
 manifest in `tests/test_reference_copy.py`.
 
 Run synthetic tests and credential-free real wrapper/image acceptance before a PR.
@@ -57,7 +57,7 @@ cleanup, launch-engine verification, leftover delegation refusal, session
 container engine wiring, state and mounts) is tested once, for every
 wrapper, by the shared `tests/test_launcher.py` (with `tests/test_engine.py`
 and `tests/test_toolchains.py`). A Pi launcher case it does not
-cover goes into `sandbox-container` first. `tests/test_wrapper.py` covers only
+cover goes into `hull-core` first. `tests/test_wrapper.py` covers only
 Pi's agent part: its hooks, its restricted settings and the provider key per
 policy profile. Help must work without Podman, state, or `.version`; native
 `--help` goes to Pi.
@@ -78,10 +78,10 @@ and Git workflow checks, not only duplicated podman flags.
 - Environment variables containing secrets (API keys) must never appear on
   the process command line; forward by name only (`-e KEY`).
 - New mounts must be documented in SECURITY.md and README.md.
-- Wrapper settings use the `PI_CONTAINER_` prefix; earlier names have no
+- Wrapper settings use the `HULL_QUARTZ_` prefix; earlier names have no
   effect. Launcher behavior lives in the shared `launcher/core.sh`; Pi adds only
   data and hooks in `agent/launcher.sh`. Fix a core defect in
-  `sandbox-container` first.
+  `hull-core` first.
 
 ## Versioning
 
@@ -96,7 +96,7 @@ image.
 2. Update `CHANGELOG.md` with your change under "Unreleased".
 3. If adding a new environment variable, update:
    - `agent_help` in `agent/launcher.sh` (a Pi variable) or the core's help in
-     `sandbox-container` (a common variable)
+     `hull-core` (a common variable)
    - `README.md` environment variables table
    - `SECURITY.md` if security-relevant
 4. Open a PR against `main`.

@@ -208,7 +208,7 @@ class ImagePinTests(unittest.TestCase):
         self.assertNotIn('WORKDIR', self.recipe)
         mutated = self.recipe.replace('ENTRYPOINT ["pi"]', 'WORKDIR /workspace\nENTRYPOINT ["pi"]')
         self.assertEqual(workdir_violations(mutated), ['WORKDIR is not created by a build step: /workspace'])
-        created = self.recipe.replace('    && mkdir -m 1777 /pi-home', '    && mkdir -m 1777 /pi-home \\\n    && mkdir -p /workspace')
+        created = self.recipe.replace('    && mkdir -m 1777 /hull-home', '    && mkdir -m 1777 /hull-home \\\n    && mkdir -p /workspace')
         self.assertNotEqual(created, self.recipe)
         self.assertEqual(workdir_violations(created.replace('ENTRYPOINT ["pi"]', 'WORKDIR /workspace\nENTRYPOINT ["pi"]')), [])
 

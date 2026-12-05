@@ -22,7 +22,7 @@ Before image operations the wrapper SHALL validate the physical `.pi` and `.agen
 #### Scenario: Missing or acceptable writable state
 
 - **WHEN** state directories are missing or already satisfy ownership, privacy, and access checks
-- **THEN** missing directories are created privately and the validated physical paths are mounted at `/pi-home/.pi` and `/pi-home/.agents`.
+- **THEN** missing directories are created privately and the validated physical paths are mounted at `/hull-home/.pi` and `/hull-home/.agents`.
 
 #### Scenario: Existing insecure or unusable state
 
@@ -30,17 +30,17 @@ Before image operations the wrapper SHALL validate the physical `.pi` and `.agen
 - **THEN** startup fails before image operations with repair guidance and leaves existing content and permissions untouched.
 
 #### Scenario: Configuration directory override
-- **WHEN** `PI_CONTAINER_CONFIG_DIR` names a private absolute directory
-- **THEN** it replaces `~/.pi` and is mounted at `/pi-home/.pi`; a relative value fails before engine queries
-- **AND** every session has `PI_CONTAINER_CONFIG_DIR=/pi-home/.pi`, and the host value is never forwarded
+- **WHEN** `HULL_QUARTZ_CONFIG_DIR` names a private absolute directory
+- **THEN** it replaces `~/.pi` and is mounted at `/hull-home/.pi`; a relative value fails before engine queries
+- **AND** every session has `HULL_QUARTZ_CONFIG_DIR=/hull-home/.pi`, and the host value is never forwarded
 
 #### Scenario: Desktop shared state
 - **WHEN** a managed desktop session uses shared state without a config override
-- **THEN** the launcher mounts the verified host sandbox root's `pi-container/config` and `shared/.agents` at `/pi-home/.pi` and `/pi-home/.agents` respectively
+- **THEN** the launcher mounts the verified host sandbox root's `hull-quartz/config` and `shared/.agents` at `/hull-home/.pi` and `/hull-home/.agents` respectively
 - **AND** the paths are validated before the launch
 
 ### Requirement: Read-only persistent state remains available
-With `PI_CONTAINER_READONLY_STATE` enabled (a boolean: `1`, `true` or `yes`, any case), the configuration directory and `.agents`, from shared state or from the isolated home, SHALL be mounted read-only below the ephemeral home after physical-path, directory, read, and traverse checks. This mode SHALL neither create missing state nor require write permission or silently copy credentials. The isolated home itself SHALL NOT be mounted, and the read-only directories SHALL NOT be writable inputs of restricted preparation.
+With `HULL_QUARTZ_READONLY_STATE` enabled (a boolean: `1`, `true` or `yes`, any case), the configuration directory and `.agents`, from shared state or from the isolated home, SHALL be mounted read-only below the ephemeral home after physical-path, directory, read, and traverse checks. This mode SHALL neither create missing state nor require write permission or silently copy credentials. The isolated home itself SHALL NOT be mounted, and the read-only directories SHALL NOT be writable inputs of restricted preparation.
 
 #### Scenario: Readable state without write access
 - **WHEN** read-only state is enabled and both state sources are readable and traversable
@@ -51,7 +51,7 @@ With `PI_CONTAINER_READONLY_STATE` enabled (a boolean: `1`, `true` or `yes`, any
 - **THEN** startup fails before image operations and does not create or modify the source
 
 #### Scenario: Invalid switch value
-- **WHEN** `PI_CONTAINER_READONLY_STATE` is set to a value such as `2`
+- **WHEN** `HULL_QUARTZ_READONLY_STATE` is set to a value such as `2`
 - **THEN** the wrapper exits with status 1 naming the variable before engine queries
 
 ### Requirement: Physical workspace binds without host relabeling
@@ -65,7 +65,7 @@ The default workspace source, destination, and workdir SHALL be the exact physic
 
 #### Scenario: Sensitive parent or SELinux denial
 
-- **WHEN** worktree mode exposes a refused parent without `PI_CONTAINER_ALLOW_UNSAFE_WORKSPACE=1`, or host policy denies mount access
+- **WHEN** worktree mode exposes a refused parent without `HULL_QUARTZ_ALLOW_UNSAFE_WORKSPACE=1`, or host policy denies mount access
 - **THEN** startup fails with an actionable diagnostic and does not change host labels or disable security enforcement.
 
 ### Requirement: Explicit bounded ephemeral storage
@@ -75,34 +75,34 @@ Read-only sessions SHALL explicitly provide `/tmp`, `/var/tmp`, `/run`, the cont
 #### Scenario: Declared temporary mount policy
 - **WHEN** a default session starts
 - **THEN** `/tmp` and `/var/tmp` each provide 512 MiB with rw,noexec,nosuid,nodev,mode=1777, and `/run` provides 32 MiB noexec,nosuid,nodev and is not writable by the session user
-- **AND** `/pi-home` provides a 512 MiB noexec,nosuid,nodev home, and `/pi-home/.npm` provides rw,noexec,nosuid,nodev with caller access and a default 256 MiB capacity configurable by `PI_NPM_CACHE_SIZE`
+- **AND** `/hull-home` provides a 512 MiB noexec,nosuid,nodev home, and `/hull-home/.npm` provides rw,noexec,nosuid,nodev with caller access and a default 256 MiB capacity configurable by `HULL_QUARTZ_NPM_CACHE_SIZE`
 
 #### Scenario: Writable scope and lifetime
 - **WHEN** the mapped user writes in every writable temporary location, attempts a root-filesystem write, and starts a second session
 - **THEN** temporary writes succeed within capacity, the root write fails, and previous temporary data is absent while writable persistent state remains
 
 ### Requirement: Host Git configuration requires exact opt-in
-The wrapper SHALL mount the caller's `~/.gitconfig` read-only at `/pi-home/.gitconfig` only when `PI_CONTAINER_GITCONFIG` is exactly `1`, using the physical file as source. Any other value SHALL leave it unmounted without a notice. An opt-in without a regular `~/.gitconfig` file, or with a physical path containing a colon, CR or LF, SHALL stop with status 1 naming the variable and the path, before any engine query or state creation. No other host Git configuration file SHALL be mounted.
+The wrapper SHALL mount the caller's `~/.gitconfig` read-only at `/hull-home/.gitconfig` only when `HULL_QUARTZ_GITCONFIG` is exactly `1`, using the physical file as source. Any other value SHALL leave it unmounted without a notice. An opt-in without a regular `~/.gitconfig` file, or with a physical path containing a colon, CR or LF, SHALL stop with status 1 naming the variable and the path, before any engine query or state creation. No other host Git configuration file SHALL be mounted.
 
 #### Scenario: Default launch with an existing gitconfig
-- **WHEN** `~/.gitconfig` exists and `PI_CONTAINER_GITCONFIG` is not set
+- **WHEN** `~/.gitconfig` exists and `HULL_QUARTZ_GITCONFIG` is not set
 - **THEN** the generated engine arguments contain no mount of `~/.gitconfig` and stderr names no gitconfig
 
 #### Scenario: Exact opt-in
-- **WHEN** `PI_CONTAINER_GITCONFIG=1` is set and `~/.gitconfig` is a regular file or a symlink to one
-- **THEN** its physical file is mounted read-only at `/pi-home/.gitconfig`, `git config --global` reads it, and a write attempt inside the session fails
+- **WHEN** `HULL_QUARTZ_GITCONFIG=1` is set and `~/.gitconfig` is a regular file or a symlink to one
+- **THEN** its physical file is mounted read-only at `/hull-home/.gitconfig`, `git config --global` reads it, and a write attempt inside the session fails
 
 #### Scenario: Non-exact opt-in
-- **WHEN** `PI_CONTAINER_GITCONFIG` is `true`, `yes`, empty or any value other than `1`
+- **WHEN** `HULL_QUARTZ_GITCONFIG` is `true`, `yes`, empty or any value other than `1`
 - **THEN** `~/.gitconfig` is not mounted
 
 #### Scenario: Opt-in without a file
-- **WHEN** `PI_CONTAINER_GITCONFIG=1` is set and `~/.gitconfig` is missing or not a regular file
+- **WHEN** `HULL_QUARTZ_GITCONFIG=1` is set and `~/.gitconfig` is missing or not a regular file
 - **THEN** the wrapper exits with status 1 naming the variable and path, with no engine query or state creation
 
 ### Requirement: Sessions have explicit resource budgets
 
-Every Pi and shell container SHALL be created with a memory limit, a CPU limit and a process limit for each budget whose cgroup v2 controller (`memory`, `cpu`, `pids`) the verified rootless engine delegates. The defaults SHALL be 6 GiB memory, 4 CPUs and 1024 processes. `PI_CONTAINER_MEMORY_LIMIT`, `PI_CONTAINER_CPU_LIMIT` and `PI_CONTAINER_PIDS_LIMIT` SHALL override them. Only an unset variable SHALL select its default; no value SHALL disable a budget, and only a missing controller SHALL leave it unenforced.
+Every Pi and shell container SHALL be created with a memory limit, a CPU limit and a process limit for each budget whose cgroup v2 controller (`memory`, `cpu`, `pids`) the verified rootless engine delegates. The defaults SHALL be 6 GiB memory, 4 CPUs and 1024 processes. `HULL_QUARTZ_MEMORY_LIMIT`, `HULL_QUARTZ_CPU_LIMIT` and `HULL_QUARTZ_PIDS_LIMIT` SHALL override them. Only an unset variable SHALL select its default; no value SHALL disable a budget, and only a missing controller SHALL leave it unenforced.
 
 #### Scenario: Accepted formats
 
@@ -116,7 +116,7 @@ Every Pi and shell container SHALL be created with a memory limit, a CPU limit a
 
 #### Scenario: Operator overrides budgets
 
-- **WHEN** the operator sets `PI_CONTAINER_MEMORY_LIMIT=8g`, `PI_CONTAINER_CPU_LIMIT=1.5` and `PI_CONTAINER_PIDS_LIMIT=1024` on an engine delegating all three controllers
+- **WHEN** the operator sets `HULL_QUARTZ_MEMORY_LIMIT=8g`, `HULL_QUARTZ_CPU_LIMIT=1.5` and `HULL_QUARTZ_PIDS_LIMIT=1024` on an engine delegating all three controllers
 - **THEN** the container is created with exactly those limits
 
 #### Scenario: Invalid or unbounded budget value
@@ -164,8 +164,8 @@ Wrapper help and the README SHALL document the budget variables with defaults an
 
 #### Scenario: Operator reads wrapper help
 
-- **WHEN** the operator runs `--container-help`
-- **THEN** the output lists `PI_CONTAINER_MEMORY_LIMIT`, `PI_CONTAINER_CPU_LIMIT`, `PI_CONTAINER_PIDS_LIMIT`, `PI_CONTAINER_RUN_TIMEOUT` and `PI_CONTAINER_ALLOW_UNSAFE_WORKSPACE` with their defaults
+- **WHEN** the operator runs `--hull-help`
+- **THEN** the output lists `HULL_QUARTZ_MEMORY_LIMIT`, `HULL_QUARTZ_CPU_LIMIT`, `HULL_QUARTZ_PIDS_LIMIT`, `HULL_QUARTZ_RUN_TIMEOUT` and `HULL_QUARTZ_ALLOW_UNSAFE_WORKSPACE` with their defaults
 - **AND** it states that capabilities are dropped and budgets do not limit persistent storage
 - **AND** no engine query or state creation occurs
 
@@ -176,19 +176,19 @@ Wrapper help and the README SHALL document the budget variables with defaults an
 - **AND** it states that the usable process count is slightly below the budget because of container startup tasks
 
 ### Requirement: Dedicated container home
-Sessions SHALL use `HOME=/pi-home`. In shared-state mode and with read-only state it SHALL be an ephemeral 512 MiB `noexec` tmpfs; with writable isolated state it SHALL be the isolated home. The persistent state, npm cache and opted-in gitconfig SHALL be mounted at fixed paths beneath it. The workspace SHALL keep its host absolute path. In shared-state mode, files written elsewhere below `/pi-home` SHALL NOT survive the session.
+Sessions SHALL use `HOME=/hull-home`. In shared-state mode and with read-only state it SHALL be an ephemeral 512 MiB `noexec` tmpfs; with writable isolated state it SHALL be the isolated home. The persistent state, npm cache and opted-in gitconfig SHALL be mounted at fixed paths beneath it. The workspace SHALL keep its host absolute path. In shared-state mode, files written elsewhere below `/hull-home` SHALL NOT survive the session.
 
 #### Scenario: Default layout
 - **WHEN** a default session starts
-- **THEN** `HOME` is `/pi-home`, and `~/.pi`, `~/.agents` and the npm cache tmpfs are at `/pi-home/.pi`, `/pi-home/.agents` and `/pi-home/.npm`
+- **THEN** `HOME` is `/hull-home`, and `~/.pi`, `~/.agents` and the npm cache tmpfs are at `/hull-home/.pi`, `/hull-home/.agents` and `/hull-home/.npm`
 - **AND** Pi, npm extension installation and Git work as before, and host state is unchanged apart from Pi's own writes
 
 ### Requirement: Isolated persistent state option
-`PI_CONTAINER_STATE_DIR` SHALL select a private host directory whose `.pi` and `.agents` replace `~/.pi` and `~/.agents`: mounted as the persistent `/pi-home` in writable mode, or read-only below an ephemeral home with `PI_CONTAINER_READONLY_STATE`. It SHALL be checked lexically (absolute, no colon, CR or LF) before engine queries, then created privately and validated before image operations. Every child the launcher uses below it, and the CA mount parent, SHALL be resolved before creation, stay inside it and meet the applicable POSIX privacy or verified Windows NTFS sandbox root checks. It SHALL NOT overlap the workspace or be combined with a nonempty `PI_CONTAINER_CONFIG_DIR`. An empty value selects shared state.
+`HULL_QUARTZ_STATE_DIR` SHALL select a private host directory whose `.pi` and `.agents` replace `~/.pi` and `~/.agents`: mounted as the persistent `/hull-home` in writable mode, or read-only below an ephemeral home with `HULL_QUARTZ_READONLY_STATE`. It SHALL be checked lexically (absolute, no colon, CR or LF) before engine queries, then created privately and validated before image operations. Every child the launcher uses below it, and the CA mount parent, SHALL be resolved before creation, stay inside it and meet the applicable POSIX privacy or verified Windows NTFS sandbox root checks. It SHALL NOT overlap the workspace or be combined with a nonempty `HULL_QUARTZ_CONFIG_DIR`. An empty value selects shared state.
 
 #### Scenario: Isolated writable state
-- **WHEN** `PI_CONTAINER_STATE_DIR` names a missing absolute directory
-- **THEN** it is created with its `.pi` and `.agents` private, mounted at `/pi-home`, and `~/.pi` and `~/.agents` are not mounted
+- **WHEN** `HULL_QUARTZ_STATE_DIR` names a missing absolute directory
+- **THEN** it is created with its `.pi` and `.agents` private, mounted at `/hull-home`, and `~/.pi` and `~/.agents` are not mounted
 
 #### Scenario: Invalid isolated state
 - **WHEN** the value is relative, the directory is foreign-owned or fails its applicable privacy checks, or it overlaps the workspace
@@ -205,7 +205,7 @@ Sessions SHALL use `HOME=/pi-home`. In shared-state mode and with read-only stat
 
 #### Scenario: Desktop setup selects isolated state
 - **WHEN** desktop guided setup selects its default isolated home
-- **THEN** it uses the host sandbox root's `pi-container/state` and keeps the Pi and agent subdirectories within that home
+- **THEN** it uses the host sandbox root's `hull-quartz/state` and keeps the Pi and agent subdirectories within that home
 
 ### Requirement: Engine default secrets mount is masked
 
@@ -371,7 +371,7 @@ On an enforcing SELinux engine the wrapper SHALL verify labels on workspace and 
 - **AND** confined containers read the staged bundle without relabeling the operator's original file, and the staged copy is removed at shutdown
 
 #### Scenario: Image build with host CA bundle on an SELinux engine
-- **WHEN** SELinux is enforcing and `--container-build`, an on-demand build, or setup's guard-toolchain build runs with host CA trust enabled
+- **WHEN** SELinux is enforcing and `--hull-build`, an on-demand build, or setup's guard-toolchain build runs with host CA trust enabled
 - **THEN** the build creates a private temporary stage directory, gives the empty directory the shared container label before writing the `0400` bundle copy, passes the staged copy as `id=build-ca`, and removes the stage directory afterwards
 - **AND** a failure to label the stage directory stops the build before invoking `podman build` and removes the stage directory
 

@@ -5,7 +5,7 @@ English. Communicate with the user in the language and style the user asks for.
 
 ## Project Structure & Module Organization
 
-- `pi-container.sh` is the thin entry script shared by every wrapper: it dispatches
+- `hull-quartz.sh` is the thin entry script shared by every wrapper: it dispatches
   macOS to `launcher/macos/entry.py` and otherwise sources `launcher/core.sh`
   with `agent/launcher.sh`. The shared launcher core
   owns runtime policy: setting resolution, launch-engine verification,
@@ -13,10 +13,10 @@ English. Communicate with the user in the language and style the user asks for.
   budgets, environment forwarding, naming and owned cleanup. `agent/launcher.sh`
   holds Pi's profile data for the core (checked against `agent/profile.json` by
   `tests/test_alignment.py`) and five hooks: `agent_validate` (gitconfig opt-in,
-  `PI_NPM_CACHE_SIZE`), `agent_mounts` (the `~/.npm` tmpfs, the read-only
+  `HULL_QUARTZ_NPM_CACHE_SIZE`), `agent_mounts` (the `~/.npm` tmpfs, the read-only
   gitconfig), `agent_build_args` (`PI_VERSION` from `.version`),
-  `agent_approval_bypass` (the `PI_CONTAINER_YOLO` notice) and `agent_help`.
-- `pi-container.ps1` is the thin Windows entry, identical in every wrapper
+  `agent_approval_bypass` (the `HULL_QUARTZ_YOLO` notice) and `agent_help`.
+- `hull-quartz.ps1` is the thin Windows entry, identical in every wrapper
   under the wrapper's name: it runs the shared shim `launcher/windows/core.ps1`,
   which starts the managed installation inside a Podman machine's WSL
   distribution through `launcher/windows/bootstrap.sh`, and runs sessions and
@@ -24,9 +24,9 @@ English. Communicate with the user in the language and style the user asks for.
   Windows supports every network mode that setup prepared and the private
   session container engine for image toolchains; see the README's Windows
   section. `launcher/windows/` is shared like `launcher/core.sh`. The shim
-  forwards only `PI_CONTAINER_*`, the four method keys and the names in
-  `PI_CONTAINER_ENV_VARS`, so `PI_NPM_CACHE_SIZE` needs that list from Windows;
-  document this, and never work around it here.
+  forwards only `HULL_QUARTZ_*`, the four method keys and the names in
+  `HULL_QUARTZ_ENV_VARS`. `HULL_QUARTZ_NPM_CACHE_SIZE` carries the wrapper prefix,
+  so it crosses without that list; never work around the forwarding rules here.
 - `Containerfile` and `.containerignore` define the Pi image (digest-pinned
   base, common toolset with the Podman client, Pi from `.version`, pinned
   OpenSpec) and its six-file build context, including `network/relay.py`,
@@ -50,22 +50,22 @@ English. Communicate with the user in the language and style the user asks for.
   `test_windows_bootstrap.py`, `test_windows_enter.py`, `test_dependency_mirror.py`,
   `test_mirror_profiles.py`, `guard_terminal_probe.py`,
   `windows/shim_tests.ps1` and their fixtures) are copied unchanged from
-  `sandbox-container` at tag `sandbox-ref-59`. Never edit them here, and never
-  add a profile identifier (`pi-container`, `anthropic`, `openai`, `openrouter`,
-  `opencode`) to them; fix a defect in `sandbox-container` first, then copy the
+  `hull-core` at tag `hull-ref-1`. Never edit them here, and never
+  add a profile identifier (`hull-quartz`, `anthropic`, `openai`, `openrouter`,
+  `opencode`) to them; fix a defect in `hull-core` first, then copy the
   files again and update `tests/test_reference_copy.py`.
 - The shared `setup/toolchains.py` and `setup/engine.py` manage the operator
   toolchain library (including the `.images` store), mounted
   read-only at `/toolchains`, and the private session container engine
-  (`localhost/pi-container-engine:latest`) started for sessions when the library
+  (`localhost/hull-quartz-engine:latest`) started for sessions when the library
   holds at least one image toolchain; the launcher owns only its dispatch, mount,
   engine lifecycle and environment.
-- On desktop, the dedicated `sandboxes` Podman Machine starts on demand and
+- On desktop, the dedicated `hull` Podman Machine starts on demand and
   stops after the last wrapper session exits. The verified host sandbox root
   holds Pi configuration, state, shared directories and portable preferences.
 - The shared `setup/mirrors.py` manages the protected dependency mirror library.
   Mirror and provider sessions snapshot approved profiles before startup.
-  Workspace `.sandbox-mirrors.json` and default toolchain `registries` select
+  Workspace `.hull-mirrors.json` and default toolchain `registries` select
   names from that library. The shared relay and proxy carry the read-only requests.
 - `README.md` documents setup, usage and security; `SECURITY.md`,
   `CONTRIBUTING.md` and `CHANGELOG.md` complement it.
@@ -81,25 +81,25 @@ English. Communicate with the user in the language and style the user asks for.
 Run from the repository root:
 
 ```bash
-bash ./pi-container.sh --container-setup       # guided setup (interactive, alone)
-export PI_CONTAINER_NETWORK=unrestricted        # direct launches from a checkout
-PI_CONTAINER_MAINTENANCE=1 ./pi-container.sh --container-build   # build the image and exit
+bash ./hull-quartz.sh --hull-setup       # guided setup (interactive, alone)
+export HULL_QUARTZ_NETWORK=unrestricted        # direct launches from a checkout
+HULL_QUARTZ_MAINTENANCE=1 ./hull-quartz.sh --hull-build   # build the image and exit
 ./test-wrapper.sh                               # synthetic wrapper suite
 bash tests/run-runtime.sh                       # real rootless checks with native Linux state
 bash tests/run-runtime.sh --network             # restricted modes (also --wrapper, --setup-runtime, --qualification, ...)
 ./test.sh                                       # disposable image build plus real checks
-bash -n pi-container.sh agent/launcher.sh test-wrapper.sh test.sh tests/run-runtime.sh
-bash ../sandbox-container/tools/shellcheck.sh .   # ShellCheck at warning level
-bash ../sandbox-container/tools/powershell.sh .   # PSScriptAnalyzer and shim tests
+bash -n hull-quartz.sh agent/launcher.sh test-wrapper.sh test.sh tests/run-runtime.sh
+bash ../hull-core/tools/shellcheck.sh .   # ShellCheck at warning level
+bash ../hull-core/tools/powershell.sh .   # PSScriptAnalyzer and shim tests
 ```
 
 Every tracked `*.sh` file, the shared `launcher/core.sh` and launcher fixtures
-included, passes `tools/shellcheck.sh` of `sandbox-container` (pinned
+included, passes `tools/shellcheck.sh` of `hull-core` (pinned
 ShellCheck, warning level). Pi's agent part `agent/launcher.sh` starts with
 `# shellcheck shell=bash disable=SC2034,SC2154`, because the core reads its data
 and defines the state its hooks read.
 
-Every tracked `*.ps1` file passes `tools/powershell.sh` of `sandbox-container`
+Every tracked `*.ps1` file passes `tools/powershell.sh` of `hull-core`
 (pinned PSScriptAnalyzer, warning level), which also runs the shared shim tests
 `tests/windows/shim_tests.ps1` against a fake `wsl.exe`. The thin entry and the
 shim stay ASCII and run on Windows PowerShell 5.1 and PowerShell 7; Windows
@@ -110,7 +110,7 @@ Lint through containers when the tools are not installed:
 
 ```bash
 podman run --rm -v "$PWD:$PWD:ro" -w "$PWD" docker.io/koalaman/shellcheck:stable \
-  pi-container.sh agent/launcher.sh test.sh test-wrapper.sh tests/run-runtime.sh
+  hull-quartz.sh agent/launcher.sh test.sh test-wrapper.sh tests/run-runtime.sh
 podman run --rm -v "$PWD:$PWD:ro" -w "$PWD" docker.io/hadolint/hadolint:latest-alpine \
   hadolint --config .hadolint.yaml Containerfile tests/Containerfile.runner \
   network/Containerfile network/guard-build.Containerfile
@@ -122,9 +122,9 @@ podman run --rm -v "$PWD:$PWD:ro" -w "$PWD" docker.io/davidanson/markdownlint-cl
 
 Use Bash with quoted variables and command arrays for user-controlled
 arguments. Follow the four-space indentation, keep hooks small, and prefix
-diagnostics with `pi-container:` (`$AGENT_NAME`). Wrapper settings use the
-`PI_CONTAINER_` prefix; earlier names have no effect and print no notice.
-Launcher behavior belongs in the shared core: change it in `sandbox-container`
+diagnostics with `hull-quartz:` (`$AGENT_NAME`). Wrapper settings use the
+`HULL_QUARTZ_` prefix; earlier names have no effect and print no notice.
+Launcher behavior belongs in the shared core: change it in `hull-core`
 and adopt the new tag, never here.
 Forward secrets by name only (`--env NAME`), never as `NAME=value`.
 
@@ -144,7 +144,7 @@ session, a native Linux host, a Windows host, nor a real installation.
   environment, is recorded in `docs/validation.md` as unavailable in the
   session, with its reason. It moves to the follow-up and does not block
   closure. A failure caused by the change is fixed in the change.
-- **Choosing the checks:** in `sandbox-container`, a change runs what
+- **Choosing the checks:** in `hull-core`, a change runs what
   `python3 -I tools/select-tests.py` prints for its files, and its record
   keeps that output with its `map sha256`. A wrapper adoption runs the
   checklist that `tools/propagate.py` prints for it, which covers only the
@@ -159,7 +159,7 @@ session, a native Linux host, a Windows host, nor a real installation.
   the record names both results. An agent without subagents runs the checks
   itself, in parallel processes where the tools allow.
 - **Test storage in a session:** `$HOME`, `/tmp` and `/var/tmp` are `noexec`
-  there. Point `SANDBOX_TEST_TMPDIR` at a new directory on the workspace
+  there. Point `HULL_TEST_TMPDIR` at a new directory on the workspace
   mount, and remove it afterwards, or tests with stubs fail for the
   session's reasons.
 - **After closure:** runs on other environments are follow-up verification:
@@ -207,16 +207,16 @@ changes.
 ## Security & Configuration
 
 - Pi runs its tools without approval prompts: the container is the only
-  boundary. `PI_CONTAINER_YOLO` is a validated boolean for setup and future Pi
+  boundary. `HULL_QUARTZ_YOLO` is a validated boolean for setup and future Pi
   releases; an enabled value only prints a notice and must never change engine
   arguments. `--approve` only trusts project-local files.
 - Keep `--cap-drop=ALL`, `no-new-privileges`, the read-only root filesystem,
   noexec temporary storage, the pinned Pi version, and Containerfiles that pass
   hadolint (see Build, Test, and Development Commands). Never add capabilities,
   `--privileged` or SELinux relabeling.
-- Validate `PI_CONTAINER_MEMORY_LIMIT` (4g), `PI_CONTAINER_CPU_LIMIT` (2),
-  `PI_CONTAINER_PIDS_LIMIT` (512) and `PI_CONTAINER_RUN_TIMEOUT` before engine
-  queries with the claude-container `sandbox-ref-5` rules; request each budget
+- Validate `HULL_QUARTZ_MEMORY_LIMIT` (4g), `HULL_QUARTZ_CPU_LIMIT` (2),
+  `HULL_QUARTZ_PIDS_LIMIT` (512) and `HULL_QUARTZ_RUN_TIMEOUT` before engine
+  queries with the hull-amber `hull-ref-5` rules; request each budget
   only when the engine delegates its cgroup v2 controller
   (`Host.CgroupControllers`), announce unenforced ones, never require host
   changes to delegate them, and start a session only when enforced budgets
@@ -241,8 +241,8 @@ changes.
 - Refuse a workspace or worktree parent that physically is `/`, a system
   directory, `/tmp`, the physical home, a `/mnt/<letter>` drive root or a
   Windows system or profile folder on such a drive, unless exactly
-  `PI_CONTAINER_ALLOW_UNSAFE_WORKSPACE=1`.
-- An unset or empty `PI_CONTAINER_NETWORK` selects `provider`, which needs the
+  `HULL_QUARTZ_ALLOW_UNSAFE_WORKSPACE=1`.
+- An unset or empty `HULL_QUARTZ_NETWORK` selects `provider`, which needs the
   provider settings or stops with setup guidance; never fall
   back to unrestricted networking after a restricted failure. Restricted modes
   forward no inherited host proxy or CA variables, and automatically forward
@@ -250,20 +250,20 @@ changes.
   credentials. Restricted sessions set
   `PI_OFFLINE=1`, `PI_SKIP_VERSION_CHECK=1` and `PI_TELEMETRY=0` after
   forwarding.
-- Host Podman delegation is removed in every mode: exact `PI_CONTAINER_PODMAN=1`
+- Host Podman delegation is removed in every mode: exact `HULL_QUARTZ_PODMAN=1`
   stops startup before engine queries with migration guidance pointing to image
-  toolchains (`--container-toolchain add`), and other values (plus
-  `PI_CONTAINER_PODMAN_SOCKET`) are ignored. Sessions with image toolchains get
-  a private rootless container engine (`localhost/pi-container-engine:latest`)
+  toolchains (`--hull-toolchain add`), and other values (plus
+  `HULL_QUARTZ_PODMAN_SOCKET`) are ignored. Sessions with image toolchains get
+  a private rootless container engine (`localhost/hull-quartz-engine:latest`)
   on `tcp://127.0.0.1:2375` inside the session network namespace with fixed
   hardening exceptions (`SETUID`, `SETGID`, `SYS_CHROOT`, `CHOWN` declared in
   `io.containers.capabilities`).
 - Keep every image input pinned and the build policy explicit: build a
-  missing image only under exact `PI_CONTAINER_MAINTENANCE=1`, stop on a stale
-  `build-inputs-hash` until `--container-build` under maintenance, and never pipe
+  missing image only under exact `HULL_QUARTZ_MAINTENANCE=1`, stop on a stale
+  `build-inputs-hash` until `--hull-build` under maintenance, and never pipe
   remote install scripts to a shell.
-- Sessions use `HOME=/pi-home` (ephemeral noexec tmpfs, or the private
-  `PI_CONTAINER_STATE_DIR` in writable mode) with `.pi`, `.agents`, the npm
+- Sessions use `HOME=/hull-home` (ephemeral noexec tmpfs, or the private
+  `HULL_QUARTZ_STATE_DIR` in writable mode) with `.pi`, `.agents`, the npm
   cache and the opted-in gitconfig below it; the workspace keeps its host path.
-- Mount `~/.gitconfig` only with exact `PI_CONTAINER_GITCONFIG=1`; keep `~/.pi`
+- Mount `~/.gitconfig` only with exact `HULL_QUARTZ_GITCONFIG=1`; keep `~/.pi`
   and `~/.agents` private and never repair or import state.

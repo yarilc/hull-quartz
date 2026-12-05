@@ -2,7 +2,7 @@
 # Credential-free image and actual-wrapper acceptance, with owned image cleanup.
 set -Eeuo pipefail
 root=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
-image="localhost/pi-container-test-$$"
+image="localhost/hull-quartz-test-$$"
 while (($#)); do
     case "$1" in
         --image) [[ $# -ge 2 ]] || { printf '%s\n' '--image needs a value' >&2; exit 1; }; image=$2; shift 2 ;;
@@ -28,8 +28,8 @@ info=$(podman info --format '{{.Host.Security.Rootless}} {{.Host.OS}}')
 # The wrapper's build-only operation builds the image with the launcher core's
 # build arguments and build-inputs-hash label.
 owned=1
-PI_CONTAINER_IMAGE="$image" PI_CONTAINER_NETWORK=unrestricted PI_CONTAINER_MAINTENANCE=1 \
-    bash "$root/pi-container.sh" --container-build
+HULL_QUARTZ_IMAGE="$image" HULL_QUARTZ_NETWORK=unrestricted HULL_QUARTZ_MAINTENANCE=1 \
+    bash "$root/hull-quartz.sh" --hull-build
 # Actual wrapper acceptance verifies the built image, installation, ownership,
 # temp mounts, worktrees, session container engine, native timeout, and bounded signals.
-PI_CONTAINER_IMAGE="$image" bash "$root/tests/run-runtime.sh"
+HULL_QUARTZ_IMAGE="$image" bash "$root/tests/run-runtime.sh"

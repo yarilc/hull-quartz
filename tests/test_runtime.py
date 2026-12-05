@@ -21,13 +21,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'network'))
 import agent_budgets  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-WRAPPER = ROOT / 'pi-container.sh'
-IMAGE = os.environ.get('PI_CONTAINER_IMAGE', 'localhost/pi-container:latest')
-ENGINE_IMAGE = os.environ.get('PI_CONTAINER_ENGINE_IMAGE', 'localhost/pi-container-engine:latest')
+WRAPPER = ROOT / 'hull-quartz.sh'
+IMAGE = os.environ.get('HULL_QUARTZ_IMAGE', 'localhost/hull-quartz:latest')
+ENGINE_IMAGE = os.environ.get('HULL_QUARTZ_ENGINE_IMAGE', 'localhost/hull-quartz-engine:latest')
 # A small local image the library copies into its store (pinned, already in the engine).
-SAMPLE = os.environ.get('SANDBOX_TEST_ENGINE_SAMPLE', 'docker.io/library/alpine@sha256:'
+SAMPLE = os.environ.get('HULL_TEST_ENGINE_SAMPLE', 'docker.io/library/alpine@sha256:'
                         'c64c687cbea9300178b30c95835354e34c4e4febc4badfe27102879de0483b5e')
-SYSTEMD_SAMPLE = os.environ.get('SANDBOX_TEST_SYSTEMD_SAMPLE', '')
+SYSTEMD_SAMPLE = os.environ.get('HULL_TEST_SYSTEMD_SAMPLE', '')
 INELIGIBLE = 'systemd containers and explicit limits for nested containers are unavailable'
 LIMIT_PROBE = ('for f in memory.max memory.high pids.max cpu.max cgroup.max.descendants cgroup.max.depth; do '
                '[ -e /sys/fs/cgroup/$f ] || continue; v=$(cat /sys/fs/cgroup/$f); '
@@ -147,11 +147,11 @@ class RuntimeTests(unittest.TestCase):
                     if not k.startswith('PI_') and k not in ('CONTAINER_CONNECTION', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'GOOGLE_API_KEY', 'GITHUB_TOKEN')}
         native_tmp = self.home / 'session-tmp'
         native_tmp.mkdir(mode=0o700)
-        self.env.update(HOME=str(self.home), TMPDIR=str(native_tmp), PI_CONTAINER_IMAGE=IMAGE,
-                        PI_CONTAINER_NETWORK='unrestricted', PI_CONTAINER_MAINTENANCE='1')
+        self.env.update(HOME=str(self.home), TMPDIR=str(native_tmp), HULL_QUARTZ_IMAGE=IMAGE,
+                        HULL_QUARTZ_NETWORK='unrestricted', HULL_QUARTZ_MAINTENANCE='1')
 
     def shell(self, script, *options, **env):
-        return terminal_shell(['bash', str(WRAPPER), '--container-shell', *options],
+        return terminal_shell(['bash', str(WRAPPER), '--hull-shell', *options],
                               script, self.env | env, self.project, timeout=90)
 
     def assert_success(self, result):
@@ -162,12 +162,12 @@ class RuntimeTests(unittest.TestCase):
                               timeout=kwargs.pop('timeout', 30), **kwargs)
 
     def pipe_shell(self, script, timeout=60):
-        return subprocess.run(['bash', str(WRAPPER), '--container-shell'],
+        return subprocess.run(['bash', str(WRAPPER), '--hull-shell'],
                               input=script, capture_output=True, text=True,
                               env=self.env, cwd=self.project, timeout=timeout)
 
     def start_shell(self, script):
-        process = subprocess.Popen(['bash', str(WRAPPER), '--container-shell'],
+        process = subprocess.Popen(['bash', str(WRAPPER), '--hull-shell'],
                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE, text=True, env=self.env,
                                    cwd=self.project, start_new_session=True)
@@ -213,7 +213,7 @@ class RuntimeTests(unittest.TestCase):
         source = self.base / 'commands.sh'
         source.write_text('test ! -t 0\nprintf "file payload\\n"\n')
         with source.open() as stream:
-            result = subprocess.run(['bash', str(WRAPPER), '--container-shell'],
+            result = subprocess.run(['bash', str(WRAPPER), '--hull-shell'],
                                     stdin=stream, capture_output=True, text=True,
                                     env=self.env, cwd=self.project, timeout=60)
         self.assert_success(result)
@@ -347,14 +347,14 @@ NODE
         self.assertTrue((self.project / '.pi/npm/node_modules/pi-acceptance-fixture').is_dir())
         for path in self.state.rglob('*'):
             self.assertEqual(path.stat().st_uid, os.getuid(), str(path))
-        self.assert_success(self.shell('set -e\ngit worktree add -qb test-worktree ../sibling\ntest -d ../sibling/.git || test -f ../sibling/.git', '--container-git-worktree'))
+        self.assert_success(self.shell('set -e\ngit worktree add -qb test-worktree ../sibling\ntest -d ../sibling/.git || test -f ../sibling/.git', '--hull-git-worktree'))
         self.assert_success(self.pipe_shell('test ! -e ../sibling/.git\n'))
 
     def test_home_layout_tools_and_isolated_state(self):
         result = self.piped('''set -e
-test "$HOME" = /pi-home
-test -d /pi-home/.pi && test -d /pi-home/.agents && test -d /pi-home/.npm
-grep -q ' /pi-home tmpfs ' /proc/mounts
+test "$HOME" = /hull-home
+test -d /hull-home/.pi && test -d /hull-home/.agents && test -d /hull-home/.npm
+grep -q ' /hull-home tmpfs ' /proc/mounts
 for tool in pi openspec podman bash bwrap bzip2 curl diff file find gawk git grep jq less nano patch ps python3 rg sed tar unzip xz zip; do
     command -v "$tool" >/dev/null || { echo "MISSING $tool"; exit 3; }
 done
@@ -368,14 +368,14 @@ echo LAYOUT_OK
         self.assertEqual((self.state / 'home-sentinel').read_text(), 'kept')
         self.assert_success(self.piped('test ! -e "$HOME/scratch"'))
         isolated = self.home / 'isolated'
-        result = self.piped('set -e\ntest "$HOME" = /pi-home\nprintf kept > "$HOME/notes"\nprintf pi > "$HOME/.pi/isolated"\n',
-                            PI_CONTAINER_STATE_DIR=str(isolated))
+        result = self.piped('set -e\ntest "$HOME" = /hull-home\nprintf kept > "$HOME/notes"\nprintf pi > "$HOME/.pi/isolated"\n',
+                            HULL_QUARTZ_STATE_DIR=str(isolated))
         self.assert_success(result)
         self.assertEqual((isolated / 'notes').read_text(), 'kept')
         self.assertEqual((isolated / '.pi/isolated').read_text(), 'pi')
         self.assertEqual(isolated.stat().st_mode & 0o777, 0o700)
         self.assertFalse((self.state / 'isolated').exists())
-        self.assert_success(self.piped('test "$(cat "$HOME/notes")" = kept', PI_CONTAINER_STATE_DIR=str(isolated)))
+        self.assert_success(self.piped('test "$(cat "$HOME/notes")" = kept', HULL_QUARTZ_STATE_DIR=str(isolated)))
 
     def test_gitconfig_only_on_opt_in(self):
         (self.home/'.gitconfig').write_text('[user]\n\tname = Runtime Test\n')
@@ -384,7 +384,7 @@ echo LAYOUT_OK
         self.assertIn('GITCONFIG_ABSENT',result.stdout)
         result=self.shell('test "$(git config --global user.name)" = "Runtime Test" && '
                           '{ if printf x >> "$HOME/.gitconfig" 2>/dev/null; then echo WRITABLE; else echo GITCONFIG_READONLY; fi; }',
-                          PI_CONTAINER_GITCONFIG='1')
+                          HULL_QUARTZ_GITCONFIG='1')
         self.assert_success(result)
         self.assertIn('GITCONFIG_READONLY',result.stdout)
         self.assertEqual((self.home/'.gitconfig').read_text(),'[user]\n\tname = Runtime Test\n')
@@ -397,21 +397,21 @@ echo LAYOUT_OK
             self.assertIn('private', result.stderr)
             self.assertEqual(state.stat().st_mode & 0o777, 0o755)
             state.chmod(0o700)
-        self.assert_success(self.shell('set -e\nif touch "$HOME/.pi/forbidden" 2>/dev/null; then exit 10; fi\nif touch "$HOME/.agents/forbidden" 2>/dev/null; then exit 11; fi', PI_CONTAINER_READONLY_STATE='1'))
+        self.assert_success(self.shell('set -e\nif touch "$HOME/.pi/forbidden" 2>/dev/null; then exit 10; fi\nif touch "$HOME/.agents/forbidden" 2>/dev/null; then exit 11; fi', HULL_QUARTZ_READONLY_STATE='1'))
 
     def test_native_lifetime_timeout(self):
         start = time.monotonic()
-        result = self.shell('sleep 30', PI_CONTAINER_RUN_TIMEOUT='3')
+        result = self.shell('sleep 30', HULL_QUARTZ_RUN_TIMEOUT='3')
         self.assertLess(time.monotonic()-start, 25, result.stdout + result.stderr)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('session lifetime limit reached (3 s); exit status', result.stdout + result.stderr)
         print('Native Podman lifetime timeout status:', result.returncode)
-        result = self.piped('exit 4', PI_CONTAINER_RUN_TIMEOUT='30')
+        result = self.piped('exit 4', HULL_QUARTZ_RUN_TIMEOUT='30')
         self.assertEqual(result.returncode, 4, result.stdout + result.stderr)
         self.assertNotIn('lifetime', result.stderr)
 
     def piped(self, script, timeout=120, cwd=None, args=(), **env):
-        return subprocess.run(['bash', str(WRAPPER), *args, '--container-shell'], input=script, capture_output=True,
+        return subprocess.run(['bash', str(WRAPPER), *args, '--hull-shell'], input=script, capture_output=True,
                               text=True, env=self.env | env, cwd=cwd or self.project, timeout=timeout)
 
     def engine_budgets(self):
@@ -429,8 +429,8 @@ for file in memory.max pids.max cpu.max; do printf '%s=%s\\n' "$file" "$(cat /sy
 grep '^Max processes' /proc/self/limits
 '''
         cases = (({}, ('6442450944', '1024', '400000 100000')),
-                 ({'PI_CONTAINER_MEMORY_LIMIT': '1536m', 'PI_CONTAINER_CPU_LIMIT': '1.5',
-                   'PI_CONTAINER_PIDS_LIMIT': '256'}, ('1610612736', '256', '150000 100000')))
+                 ({'HULL_QUARTZ_MEMORY_LIMIT': '1536m', 'HULL_QUARTZ_CPU_LIMIT': '1.5',
+                   'HULL_QUARTZ_PIDS_LIMIT': '256'}, ('1610612736', '256', '150000 100000')))
         for env, (memory, pids, cpu) in cases:
             with self.subTest(env=env):
                 result = self.piped(script, timeout=180, **env)
@@ -468,7 +468,7 @@ for (let i=0;i<200;i++) { try { const c=spawn("sleep",["30"]); c.on("error",()=>
 setTimeout(()=>{ kids.forEach(k=>{ try{k.kill()}catch(e){} }); console.log(refused?"PIDS_BUDGET_ENFORCED":"PIDS_NOT_ENFORCED"); },1500);
 '
 '''
-        result = self.piped(script, PI_CONTAINER_PIDS_LIMIT='128')
+        result = self.piped(script, HULL_QUARTZ_PIDS_LIMIT='128')
         self.assert_success(result)
         self.assertIn('PIDS_BUDGET_ENFORCED', result.stdout)
 
@@ -485,7 +485,7 @@ setTimeout(()=>{ kids.forEach(k=>{ try{k.kill()}catch(e){} }); console.log(refus
             '            children.append(subprocess.Popen(["sleep", "60"]))\n'
             '    except (BlockingIOError, OSError):\n        pass\n    return len(children)\n'
             'first, second = spawn(100), spawn(200)\n[child.kill() for child in children]\n'
-            'print("PROCESSES", first, second)\nCHECK\n', PI_CONTAINER_PIDS_LIMIT='128')
+            'print("PROCESSES", first, second)\nCHECK\n', HULL_QUARTZ_PIDS_LIMIT='128')
         self.assert_success(result)
         counts = next(line.split()[1:] for line in result.stdout.splitlines() if line.startswith('PROCESSES'))
         first, second = map(int, counts)
@@ -511,9 +511,9 @@ setTimeout(()=>{ kids.forEach(k=>{ try{k.kill()}catch(e){} }); console.log(refus
                     '--volume', f'{self.home}:{self.home}:rw',
                     '--volume', f'{host_socket}:{visible}:rw', '--workdir', str(self.project),
                     '--env', 'CONTAINER_HOST=unix://' + visible, '--env', 'HOME=' + str(self.home),
-                    '--env', 'PI_CONTAINER_IMAGE=' + IMAGE, '--env', 'PI_CONTAINER_NETWORK=unrestricted',
-                    '--env', 'PI_CONTAINER_MAINTENANCE=1', '--entrypoint', '/bin/bash']
-        result = subprocess.run([*base_cmd, runner_image, str(WRAPPER), '--container-shell'],
+                    '--env', 'HULL_QUARTZ_IMAGE=' + IMAGE, '--env', 'HULL_QUARTZ_NETWORK=unrestricted',
+                    '--env', 'HULL_QUARTZ_MAINTENANCE=1', '--entrypoint', '/bin/bash']
+        result = subprocess.run([*base_cmd, runner_image, str(WRAPPER), '--hull-shell'],
                                 input='set -e\ntest ! -S /run/podman/podman.sock\n'
                                       'test -z "${CONTAINER_HOST+x}"\ntest -z "${DOCKER_HOST+x}"\n'
                                       'printf nested > nested-file\n',
@@ -521,11 +521,11 @@ setTimeout(()=>{ kids.forEach(k=>{ try{k.kill()}catch(e){} }); console.log(refus
         self.assert_success(result)
         self.assertEqual((self.project / 'nested-file').read_text(), 'nested')
         self.assertEqual((self.project / 'nested-file').stat().st_uid, os.getuid())
-        refused = subprocess.run([*base_cmd, '--env', 'PI_CONTAINER_PODMAN=1',
-                                  runner_image, str(WRAPPER), '--container-shell'],
+        refused = subprocess.run([*base_cmd, '--env', 'HULL_QUARTZ_PODMAN=1',
+                                  runner_image, str(WRAPPER), '--hull-shell'],
                                  input='exit 0\n', capture_output=True, text=True, timeout=90)
         self.assertEqual(refused.returncode, 1)
-        self.assertIn('PI_CONTAINER_PODMAN=1: host Podman delegation was removed', refused.stderr)
+        self.assertIn('HULL_QUARTZ_PODMAN=1: host Podman delegation was removed', refused.stderr)
 
     def test_build_context_excludes_sensitive_and_unknown_inputs(self):
         context = self.base / 'context'
@@ -537,7 +537,7 @@ setTimeout(()=>{ kids.forEach(k=>{ try{k.kill()}catch(e){} }); console.log(refus
         for module in ('relay.py', 'mux.py', 'revisions.py'):
             shutil.copyfile(ROOT / 'network' / module, context / 'network' / module)
         for name in ('.pi/agent/auth.json', '.env', 'unknown', 'tests/sentinel', 'nested/Containerfile',
-                     'network/proxy.py', 'network/bin/sandbox-egress-guard', 'network/unknown/revisions.py',
+                     'network/proxy.py', 'network/bin/hull-egress-guard', 'network/unknown/revisions.py',
                      'nested/network/relay.py'):
             path = context / name
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -599,7 +599,7 @@ setTimeout(()=>{ kids.forEach(k=>{ try{k.kill()}catch(e){} }); console.log(refus
     # Toolchain library
 
     def toolchain(self, *args, **env):
-        return subprocess.run(['bash', str(WRAPPER), '--container-toolchain', *args], cwd=self.project,
+        return subprocess.run(['bash', str(WRAPPER), '--hull-toolchain', *args], cwd=self.project,
                               env=self.env | env, text=True, capture_output=True, timeout=300)
 
     def archive_recipe(self, name, commands, **values):
@@ -628,7 +628,7 @@ setTimeout(()=>{ kids.forEach(k=>{ try{k.kill()}catch(e){} }); console.log(refus
 
     def test_toolchain_library_sources_environment_and_read_only_mount(self):
         import uuid
-        library = self.home / '.local/share/sandbox-toolchains'
+        library = self.home / '.local/share/hull-toolchains'
         self.assert_success(self.toolchain('add', str(self.archive_recipe('hello', {'hello': 'hello'}))))
         # A default toolchain providing node and python3 never replaces the runtime's own.
         self.assert_success(self.toolchain('add', str(self.archive_recipe(
@@ -677,7 +677,7 @@ echo toolchains-ok
         self.assertFalse((library / 'imgtool').exists())
 
     def test_toolchain_library_can_be_omitted(self):
-        result = self.piped('test ! -e /toolchains\necho omitted\n', PI_CONTAINER_TOOLCHAINS='0')
+        result = self.piped('test ! -e /toolchains\necho omitted\n', HULL_QUARTZ_TOOLCHAINS='0')
         self.assert_success(result)
         self.assertIn('omitted', result.stdout)
 
@@ -701,19 +701,19 @@ class SessionEngineTests(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.base, True)
         self.project = self.base / self.base.name
         self.project.mkdir()
-        native_root = os.environ.get('SANDBOX_TEST_STATE_ROOT') or os.environ.get('PI_TEST_ROOT')
-        self.native = Path(tempfile.mkdtemp(prefix='sandbox-engine-', dir=native_root)).resolve()
+        native_root = os.environ.get('HULL_TEST_STATE_ROOT') or os.environ.get('PI_TEST_ROOT')
+        self.native = Path(tempfile.mkdtemp(prefix='hull-engine-', dir=native_root)).resolve()
         self.addCleanup(shutil.rmtree, self.native, True)
         self.host_home = self.native / 'home'
         self.host_home.mkdir(mode=0o700)
         self.env = {'PATH': os.environ['PATH'], 'HOME': str(self.host_home), 'TMPDIR': str(self.native),
-                    'PI_CONTAINER_NETWORK': 'unrestricted', 'PI_CONTAINER_MAINTENANCE': '1',
-                    'PI_CONTAINER_IMAGE': IMAGE, 'PI_CONTAINER_ENGINE_IMAGE': ENGINE_IMAGE,
-                    'PI_CONTAINER_STATE_DIR': str(self.native / 'state')}
+                    'HULL_QUARTZ_NETWORK': 'unrestricted', 'HULL_QUARTZ_MAINTENANCE': '1',
+                    'HULL_QUARTZ_IMAGE': IMAGE, 'HULL_QUARTZ_ENGINE_IMAGE': ENGINE_IMAGE,
+                    'HULL_QUARTZ_STATE_DIR': str(self.native / 'state')}
         for key in ('CONTAINER_HOST', 'XDG_RUNTIME_DIR'):
             if os.environ.get(key):
                 self.env[key] = os.environ[key]
-        self.add_image('sample', 'localhost/sandbox-test-sample:1')
+        self.add_image('sample', 'localhost/hull-test-sample:1')
 
     def toolchain(self, *args):
         # Operator recipes stay outside the directory the command runs from.
@@ -734,14 +734,14 @@ class SessionEngineTests(unittest.TestCase):
                         env=self.env, cwd=self.project, capture_output=True, timeout=300)
 
     def shell(self, script, timeout=180, **overrides):
-        return subprocess.run(['bash', str(WRAPPER), '--container-shell'], cwd=self.project, env=self.env | overrides,
+        return subprocess.run(['bash', str(WRAPPER), '--hull-shell'], cwd=self.project, env=self.env | overrides,
                               input='set -Eeuo pipefail\n' + script, text=True, capture_output=True, timeout=timeout)
 
     def assert_success(self, result):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def engines(self):
-        listing = subprocess.run(['podman', 'ps', '--all', '--filter', 'label=sandbox-engine.owner',
+        listing = subprocess.run(['podman', 'ps', '--all', '--filter', 'label=hull-engine.owner',
                                   '--format', '{{.Names}}'], env=self.env,
                                  capture_output=True, text=True, check=True).stdout
         return [name for name in listing.split() if name.startswith(self.project.name + '-engine-')]
@@ -755,24 +755,24 @@ test "$CONTAINER_HOST" = tcp://127.0.0.1:2375
 test "$DOCKER_HOST" = tcp://127.0.0.1:2375
 test ! -S /run/podman/podman.sock
 test "$(podman info --format '{{.Host.Security.Rootless}}')" = true
-view=$(podman run --rm --network=none localhost/sandbox-test-sample:1 sh -c \
+view=$(podman run --rm --network=none localhost/hull-test-sample:1 sh -c \
   'echo "$(cat /proc/1/comm) $(ls /proc | grep -c "^[0-9]") $(cat /proc/sys/kernel/hostname) $(ls -A /run/secrets 2>/dev/null | wc -l)"')
 set -- $view
 test "$1" = sh && test "$2" -le 4 && test "$3" != "$(cat /proc/sys/kernel/hostname)" && test "$4" = 0
 echo "NESTED_VIEW $view"
-podman run --rm --network=none -v "$PWD:$PWD" -w "$PWD" localhost/sandbox-test-sample:1 sh -c 'echo nested > nested-file'
+podman run --rm --network=none -v "$PWD:$PWD" -w "$PWD" localhost/hull-test-sample:1 sh -c 'echo nested > nested-file'
 test "$(stat -c %u nested-file)" = "$(id -u)"
-podman run --rm --network=none -v /etc:/outside:ro localhost/sandbox-test-sample:1 grep -q k8s-file /outside/containers/containers.conf
-! podman rmi localhost/sandbox-test-sample:1
-podman image exists localhost/sandbox-test-sample:1
+podman run --rm --network=none -v /etc:/outside:ro localhost/hull-test-sample:1 grep -q k8s-file /outside/containers/containers.conf
+! podman rmi localhost/hull-test-sample:1
+podman image exists localhost/hull-test-sample:1
 # Builds and the extraction of new layers (pull, load) chroot.
-mkdir .build-context && printf 'FROM localhost/sandbox-test-sample:1\nRUN echo built > /built\n' > .build-context/Containerfile
-podman build --quiet --pull=never --tag localhost/sandbox-test-built:1 .build-context >/dev/null
-test "$(podman run --rm --network=none localhost/sandbox-test-built:1 cat /built)" = built
-podman save --quiet --output .built.tar localhost/sandbox-test-built:1
-podman rmi localhost/sandbox-test-built:1 >/dev/null
+mkdir .build-context && printf 'FROM localhost/hull-test-sample:1\nRUN echo built > /built\n' > .build-context/Containerfile
+podman build --quiet --pull=never --tag localhost/hull-test-built:1 .build-context >/dev/null
+test "$(podman run --rm --network=none localhost/hull-test-built:1 cat /built)" = built
+podman save --quiet --output .built.tar localhost/hull-test-built:1
+podman rmi localhost/hull-test-built:1 >/dev/null
 podman load --quiet --input .built.tar >/dev/null
-podman image exists localhost/sandbox-test-built:1
+podman image exists localhost/hull-test-built:1
 rm -rf .build-context .built.tar
 echo ENGINE_SESSION_OK
 """)
@@ -789,8 +789,8 @@ echo ENGINE_SESSION_OK
             self.skipTest('the engine does not use the process rlimit fallback')
         start_crowd(self, self.env, 520)
         result = self.shell('test "$(grep "^Max processes" /proc/self/limits | tr -s " " | cut -d" " -f3,4)" = "512 512"\n'
-                            'podman run --rm --network=none localhost/sandbox-test-sample:1 true\n'
-                            'echo NESTED_BESIDE_CROWD_OK\n', PI_CONTAINER_PIDS_LIMIT='512')
+                            'podman run --rm --network=none localhost/hull-test-sample:1 true\n'
+                            'echo NESTED_BESIDE_CROWD_OK\n', HULL_QUARTZ_PIDS_LIMIT='512')
         self.assert_success(result)
         self.assertIn('NESTED_BESIDE_CROWD_OK', result.stdout)
         self.assertIn('container engine process budget enforced through the process rlimit (460 tasks', result.stderr)
@@ -813,7 +813,7 @@ echo ENGINE_SESSION_OK
     def test_systemd_runs_in_nested_containers(self):
         # support-nested-systemd-containers: Systemd in nested containers / Unit and journal.
         if not SYSTEMD_SAMPLE:
-            self.skipTest('set SANDBOX_TEST_SYSTEMD_SAMPLE to a systemd image in the engine')
+            self.skipTest('set HULL_TEST_SYSTEMD_SAMPLE to a systemd image in the engine')
         if subprocess.run(['podman', 'image', 'exists', SYSTEMD_SAMPLE], capture_output=True).returncode:
             self.skipTest('prepare ' + SYSTEMD_SAMPLE + ' in the engine first')
         reason = self.eligibility()
@@ -821,9 +821,9 @@ echo ENGINE_SESSION_OK
             self.skipTest('the engine is ineligible: ' + reason)
         image_id = subprocess.run(['podman', 'image', 'inspect', '--format', '{{.Id}}', SYSTEMD_SAMPLE],
                                   capture_output=True, text=True, check=True).stdout.strip()
-        self.add_image('systemd', 'localhost/sandbox-test-systemd:1', image_id)
+        self.add_image('systemd', 'localhost/hull-test-systemd:1', image_id)
         result = self.shell(r"""
-podman run --detach --name target --systemd=always localhost/sandbox-test-systemd:1 >/dev/null
+podman run --detach --name target --systemd=always localhost/hull-test-systemd:1 >/dev/null
 if ! podman exec target timeout 120 sh -c 'until systemctl is-system-running | grep -qE "^(running|degraded)$"; do sleep 1; done'; then
   echo "SYSTEM_STATE $(podman exec target systemctl is-system-running || true)"
   podman exec target systemctl --failed --no-pager || true
@@ -848,7 +848,7 @@ echo SYSTEMD_OK
         # nested containers / Engine startup step / Ineligible engines are announced.
         reason = self.eligibility()
         if reason is not None:
-            result = self.shell('! podman run --rm --network=none --memory=64m localhost/sandbox-test-sample:1 true\n'
+            result = self.shell('! podman run --rm --network=none --memory=64m localhost/hull-test-sample:1 true\n'
                                 'echo INELIGIBLE_SESSION_OK\n')
             self.assert_success(result)
             self.assertIn('INELIGIBLE_SESSION_OK', result.stdout)
@@ -856,7 +856,7 @@ echo SYSTEMD_OK
         controllers = engine_budgets(self.env)[0]
         limited = 'memory' in controllers and 'pids' in controllers
         marker = self.project / '.inspected'
-        session = subprocess.Popen(['bash', str(WRAPPER), '--container-shell'], cwd=self.project, env=self.env,
+        session = subprocess.Popen(['bash', str(WRAPPER), '--hull-shell'], cwd=self.project, env=self.env,
                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         def stop_session():
             if session.poll() is None:
@@ -868,11 +868,11 @@ echo SYSTEMD_OK
             session.communicate()
         self.addCleanup(stop_session)
         session.stdin.write(r"""set -Eeuo pipefail
-own=$(podman run --rm --network=none --cgroupns=host localhost/sandbox-test-sample:1 cat /proc/self/cgroup)
+own=$(podman run --rm --network=none --cgroupns=host localhost/hull-test-sample:1 cat /proc/self/cgroup)
 case $own in 0::/engine|0::/) echo "NESTED_AT $own"; exit 1 ;; 0::/?*) echo "NESTED_OWN_CGROUP $own" ;; *) exit 1 ;; esac
-podman run --rm --network=none --cgroupns=host --security-opt=unmask=ALL localhost/sandbox-test-sample:1 \
+podman run --rm --network=none --cgroupns=host --security-opt=unmask=ALL localhost/hull-test-sample:1 \
   sh -c '""" + LIMIT_PROBE.replace("'", "'\\''") + r"""' | sed 's/^/NESTED_/'
-if limits=$(podman run --rm --network=none --memory=64m --pids-limit=32 localhost/sandbox-test-sample:1 \
+if limits=$(podman run --rm --network=none --memory=64m --pids-limit=32 localhost/hull-test-sample:1 \
     sh -c 'echo "$(cat /sys/fs/cgroup/memory.max) $(cat /sys/fs/cgroup/pids.max)"' 2>&1); then
   echo "NESTED_LIMITS $limits"
 else
@@ -922,7 +922,7 @@ echo DELEGATION_SESSION_OK
     def test_live_image_and_isolated_concurrent_sessions(self):
         # session-container-engine: Image added during a session / Two sessions.
         marker = self.project / '.image-added'
-        first = subprocess.Popen(['bash', str(WRAPPER), '--container-shell'], cwd=self.project, env=self.env,
+        first = subprocess.Popen(['bash', str(WRAPPER), '--hull-shell'], cwd=self.project, env=self.env,
                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         def stop_first():
             if first.poll() is None:
@@ -934,10 +934,10 @@ echo DELEGATION_SESSION_OK
             first.communicate()
         self.addCleanup(stop_first)
         first.stdin.write(r"""set -Eeuo pipefail
-podman run -d --name first-session-marker --network=none localhost/sandbox-test-sample:1 sleep 120 >/dev/null
+podman run -d --name first-session-marker --network=none localhost/hull-test-sample:1 sleep 120 >/dev/null
 echo FIRST_READY
 while [ ! -e .image-added ]; do sleep 0.2; done
-podman run --rm --network=none localhost/sandbox-test-live:1 true
+podman run --rm --network=none localhost/hull-test-live:1 true
 echo LIVE_IMAGE_OK
 podman rm -f -t 0 first-session-marker >/dev/null
 """)
@@ -950,7 +950,7 @@ podman rm -f -t 0 first-session-marker >/dev/null
         second = self.shell('! podman container exists first-session-marker\n'
                             'test -z "$(podman ps --all --quiet)"\necho SECOND_ISOLATED\n')
         self.assert_success(second)
-        self.add_image('live', 'localhost/sandbox-test-live:1')
+        self.add_image('live', 'localhost/hull-test-live:1')
         marker.touch()
         stdout, stderr = first.communicate(timeout=180)
         self.assertEqual(first.returncode, 0, stdout + stderr)
