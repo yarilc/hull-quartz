@@ -234,8 +234,8 @@ For workflows that use provider authentication, setup SHALL offer the profile's 
 
 #### Scenario: Method names the forwarded key
 
-- **WHEN** the operator selects `anthropic`, `openai`, `gemini` or `openrouter`
-- **THEN** setup saves the matching protected profile and names `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` or `OPENROUTER_API_KEY` as the next authentication action
+- **WHEN** the operator selects `anthropic`, `openai`, `openrouter` or `opencode-zen`
+- **THEN** setup saves the matching protected profile and names `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY` or `OPENCODE_API_KEY` as the next authentication action
 - **AND** it publishes no port and adds no host-network exception for a browser callback
 
 #### Scenario: Mirror setup skips authentication assistance
@@ -393,20 +393,21 @@ When provider mode is selected, setup SHALL show a residual-exfiltration notice 
 - **AND** offline, mirror and unrestricted selections do not show the provider notice
 
 ### Requirement: Setup collects agent resource budgets and session lifetime
-Setup SHALL ask for the agent memory, CPU and process budgets and the optional session lifetime. It SHALL validate each answer with the same rules as the wrapper and repeat the question after an invalid answer. First-run defaults SHALL be `4g`, `2`, `512` and `0` (disabled). On rerun, the saved values SHALL be proposed. The setup plan SHALL list the selected values before confirmation.
+Both workflows SHALL validate the budget answers using the launcher's rules and reprompt after an invalid answer. Advanced setup SHALL also ask for session lifetime and offer any saved budget and lifetime values. Basic setup SHALL use the normal lifetime default for the installation without asking. The plan SHALL show all four effective settings.
 
 #### Scenario: First setup accepts defaults
-- **WHEN** the user accepts the proposed budget and lifetime answers on first setup
-- **THEN** the saved preferences contain memory `4g`, CPU `2`, processes `512` and lifetime `0`
-- **AND** the setup plan shows these values before the apply confirmation
+- **WHEN** a fresh installation uses the defaults in either workflow
+- **THEN** it records memory `6g`, CPU `4`, processes `1024` and lifetime `0`
+- **AND** it lists them in the plan
 
 #### Scenario: Invalid answer is asked again
-- **WHEN** the user answers `0`, `max`, `-1` or a unitless memory value to a budget question
-- **THEN** setup explains the accepted format and asks the same question again without saving anything
+- **WHEN** a budget answer is invalid, such as a unitless memory value
+- **THEN** setup explains the accepted format and repeats that question without saving the invalid value
 
 #### Scenario: Rerun proposes saved values
-- **WHEN** setup is rerun after saving memory `8g` and lifetime `3600`
-- **THEN** those values are the proposed answers
+- **WHEN** an installation has saved memory `8g` and lifetime `3600`
+- **THEN** advanced setup offers both saved values
+- **AND** basic setup offers memory `6g` and carries forward lifetime `3600` without a question
 
 ### Requirement: Saved budgets govern managed launches and verification
 The managed launcher SHALL supply saved budgets and lifetime through `PI_CONTAINER_MEMORY_LIMIT`, `PI_CONTAINER_CPU_LIMIT`, `PI_CONTAINER_PIDS_LIMIT` and `PI_CONTAINER_RUN_TIMEOUT` when absent from the launch environment, while explicit variables take precedence. Setup smoke and qualification SHALL use saved values for every enforceable budget through cgroup controllers or the process rlimit fallback.
@@ -685,17 +686,53 @@ After setup activates a release and finishes re-verification while a host sandbo
 - **THEN** setup displays no toolchain restore prompt
 
 ### Requirement: Basic setup questions and defaults
-Basic setup SHALL select provider networking, reuse a compatible saved Pi authentication method or default to `anthropic`, and require a verified launch service. It SHALL set the compatible `PI_CONTAINER_YOLO` value, which has no effect on Pi tool approvals, prompt for memory, CPU and process budgets, and use the CA trust choice captured by the desktop entry when available.
+Basic setup SHALL select provider networking, offer its enabled provider choice and require a verified launch service. It SHALL set the compatible `PI_CONTAINER_YOLO` value, which has no effect on Pi tool approvals, prompt for memory, CPU and process budgets, and use the CA trust choice captured by the desktop entry when available.
 
 #### Scenario: Basic setup with no saved settings
-- **WHEN** a first-time user accepts the basic defaults on an eligible engine
-- **THEN** the managed installation selects `anthropic-api`, shared state and the 4 GiB, 2 CPU and 512 process defaults
-- **AND** it preserves the credential-pending status when the Anthropic API key is absent
+- **WHEN** a first-time user explicitly chooses `anthropic` and accepts the basic budget defaults on an eligible engine
+- **THEN** the managed installation selects `anthropic-api`, shared state and the 6 GiB, 4 CPU and 1024 task defaults
+- **AND** it preserves the credential-pending status when the selected provider's API key is absent
 
 #### Scenario: Basic setup after an advanced run
 - **WHEN** basic setup reruns with a saved non-provider mode and a valid Pi authentication method
-- **THEN** setup selects provider networking with that method and applies compatible saved choices for settings omitted by the basic workflow
+- **THEN** setup selects provider networking, proposes that method as the default and applies compatible saved choices for settings omitted by the basic workflow
 
 #### Scenario: No verified launch service
 - **WHEN** basic setup cannot verify a same-host rootless service
 - **THEN** it stops with guidance to resolve the service or choose unrestricted mode through advanced setup, before image preparation
+
+### Requirement: Provider selection in basic setup
+
+Basic setup SHALL ask for a provider method when the protected wrapper profile opts in and declares multiple methods. The choices SHALL come from that profile. Setup SHALL persist the chosen method on successful activation and use its protected policy profile. Setup SHALL request no credentials.
+
+#### Scenario: Explicit first selection
+- **WHEN** basic setup has a verified launch service, no compatible saved method, and an opted-in profile with multiple methods
+- **THEN** it lists the available methods and requires a valid explicit choice before preparing images
+- **AND** a blank or invalid answer does not select a method
+
+#### Scenario: Compatible preference on rerun or desktop recovery
+- **WHEN** a valid saved installation or recovered portable preference declares a compatible method
+- **THEN** the question offers that method as the default and lets the operator select another supported method
+
+#### Scenario: The selected method determines the protected provider profile
+- **WHEN** basic setup activates a release after the operator chooses a provider method
+- **THEN** setup records the method in the existing preferences, uses its protected policy for qualification and managed launches, and gives credential guidance for that method when applicable
+
+#### Scenario: Cancellation at the provider question
+- **WHEN** the operator cancels while choosing a method
+- **THEN** setup stops before preparing images or changing the active release or saved provider preference
+
+#### Scenario: The profile does not request a choice
+- **WHEN** the profile has not opted in or declares fewer than two methods
+- **THEN** basic setup uses its existing method resolution without a provider question
+
+#### Scenario: Choices for this wrapper
+- **WHEN** basic setup displays the enabled provider question
+- **THEN** it lists `anthropic`, `openai`, `openrouter` and `opencode-zen` in profile order, the same choices OpenCode offers
+- **AND** it does not offer `gemini`
+
+#### Scenario: A saved Gemini choice is rejected
+
+- **WHEN** setup finds installation or desktop preferences that saved the `gemini` method
+- **THEN** it stops with an invalid authentication choice error before any question or image preparation
+- **AND** the active release and the saved preferences stay unchanged, so the operator removes them to set up again

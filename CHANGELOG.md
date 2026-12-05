@@ -12,6 +12,9 @@ for the wrapper script (distinct from the Pi Coding Agent version in `.version`)
 
 ### Added
 
+- OpenCode Zen provider method (`opencode-zen`, `OPENCODE_API_KEY`, host
+  `opencode.ai`). Basic setup offers `anthropic`, `openai`, `openrouter` and
+  `opencode-zen`, the same methods as OpenCode.
 - Adopt `sandbox-ref-38`. Go mirror profiles can declare a separate
   `sum.golang.org` checksum database origin, so public `proxy.golang.org`
   works with checksum verification and narrow module prefixes. The mirror
@@ -217,6 +220,10 @@ for the wrapper script (distinct from the Pi Coding Agent version in `.version`)
 
 ### Removed
 
+- The Gemini provider method and its `gemini-api` profile. Provider sessions no
+  longer reach `generativelanguage.googleapis.com` or receive `GEMINI_API_KEY`.
+  Setup stops on saved preferences that name `gemini`; remove them and set up
+  again.
 - With the shared launcher core: the `PI_*` aliases (`PI_IMAGE_NAME`,
   `PI_ENABLE_PODMAN`, `PI_PODMAN_SOCKET`, `PI_MEMORY_LIMIT`, `PI_CPU_LIMIT`,
   `PI_PIDS_LIMIT`, `PI_RUN_TIMEOUT`, `PI_ALLOW_UNSAFE_PWD`,

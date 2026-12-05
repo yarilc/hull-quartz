@@ -22,10 +22,10 @@ AGENT_APPROVAL_BYPASS_ENV=PI_CONTAINER_YOLO
 AGENT_EXEC_TMP=0
 # .version selects the Pi release (agent_build_args) and joins the build-inputs hash.
 AGENT_INSTALL_FILES=(.version)
-AGENT_CREDENTIALS=(anthropic-api=ANTHROPIC_API_KEY openai-api=OPENAI_API_KEY gemini-api=GEMINI_API_KEY
-    openrouter-api=OPENROUTER_API_KEY)
-AGENT_POLICY_HOSTS=("anthropic-api=api.anthropic.com" "openai-api=api.openai.com"
-    "gemini-api=generativelanguage.googleapis.com" "openrouter-api=openrouter.ai")
+AGENT_CREDENTIALS=(anthropic-api=ANTHROPIC_API_KEY openai-api=OPENAI_API_KEY openrouter-api=OPENROUTER_API_KEY
+    opencode-zen=OPENCODE_API_KEY)
+AGENT_POLICY_HOSTS=("anthropic-api=api.anthropic.com" "openai-api=api.openai.com" "openrouter-api=openrouter.ai"
+    "opencode-zen=opencode.ai")
 AGENT_SESSION_ENV=()
 # Pi's optional traffic stays off in restricted sessions. The core sets
 # these after toolchain and forwarded variables and reserves them in those modes.
@@ -86,9 +86,9 @@ agent_help() {
     printf '                          /pi-home/.gitconfig (default: not mounted; it may hold\n'
     printf '                          credential helpers or tokens)\n'
     printf '  PI_NPM_CACHE_SIZE       noexec tmpfs size of /pi-home/.npm (default: 256M)\n'
-    printf '  ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, OPENROUTER_API_KEY\n'
+    printf '  ANTHROPIC_API_KEY, OPENAI_API_KEY, OPENROUTER_API_KEY, OPENCODE_API_KEY\n'
     printf '                          forwarded by name only to provider sessions using\n'
-    printf '                          anthropic-api, openai-api, gemini-api or openrouter-api\n'
+    printf '                          anthropic-api, openai-api, openrouter-api or opencode-zen\n'
     printf '                          respectively, or to unrestricted sessions when\n'
     printf '                          PI_CONTAINER_ENV_VARS lists them\n'
     printf '  Mirror mode forwards no provider API key by default.\n'

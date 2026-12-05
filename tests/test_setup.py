@@ -17,7 +17,7 @@ import sys
 import tempfile
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sandbox_profile import GUARD, PROFILE, ROOT, SHELL_FIXTURE, env as name, fixture_root, test_setting
@@ -290,18 +290,90 @@ class SetupTests(unittest.TestCase):
                 self.assertEqual(old is not None, saved)
                 self.assertEqual((value['network'], value['auth'], value['yolo']),
                                  ('provider', PROVIDER_METHOD, True))
-                self.assertEqual((value['memory_limit'], value['cpu_limit'], value['pids_limit']), ('4g', '2', '512'))
+                self.assertEqual((value['memory_limit'], value['cpu_limit'], value['pids_limit']), ('6g', '4', '1024'))
                 self.assertEqual(value['run_timeout'], '300' if saved else '0')
                 self.assertEqual(value['worktree'], saved)
                 self.assertEqual(value['ca_bundle'], '/etc/ssl/certs/ca-certificates.crt')
                 self.assertEqual([call.args[0] for call in input.call_args_list], [
-                    'Agent memory limit (integer with k, m or g unit) [4g]: ',
-                    'Agent CPU limit (CPUs, up to 3 decimals) [2]: ',
-                    'Agent process limit [512]: ',
+                    'Agent memory limit (integer with k, m or g unit) [6g]: ',
+                    'Agent CPU limit (CPUs, up to 3 decimals) [4]: ',
+                    'Agent process limit [1024]: ',
                     'Trust a host CA bundle? (yes/no) [no]: ',
                     ('CA bundle file (inside the Linux Podman Machine)' if saved else 'CA bundle file')
                     + ' [/etc/ssl/certs/ca-certificates.crt]: ',
                 ])
+
+    def test_basic_provider_question_requires_a_choice_without_saved_preferences(self):
+        methods = tuple(PROFILE.auth)
+        selected = methods[-1]
+        with patch.dict(os.environ, self.env, clear=True), \
+                patch.object(setup.PROFILE, 'prompt_for_provider', True), \
+                patch.object(setup, 'verified_endpoint', return_value='default'), \
+                patch.object(setup, 'acknowledge_network', return_value=True) as acknowledge, \
+                patch.object(setup, 'resource_and_ca_questions'), \
+                patch('builtins.input', side_effect=['', 'unsupported', selected]) as answer, \
+                patch('builtins.print') as printed:
+            value, old = setup.questionnaire(advanced=False)
+        self.assertIsNone(old)
+        self.assertEqual(value['auth'], selected)
+        label = 'Provider (' + ', '.join(methods) + ') []: '
+        self.assertEqual([call.args[0] for call in answer.call_args_list], [label] * 3)
+        self.assertEqual(printed.call_args_list.count(call('Choose one of: ' + ', '.join(methods))), 2)
+        acknowledge.assert_called_once()
+
+    def test_basic_provider_question_uses_active_or_recovered_method_as_default(self):
+        root, release = self.release()
+        changed, saved = tuple(PROFILE.auth)[:2]
+        value = self.value | {'auth': saved}
+        common.save(release / 'override.json', value)
+        (release / 'override.json').replace(release / 'setup.json')
+        pointer = root / 'current'
+        pointer.symlink_to(release.relative_to(root))
+        host_root = self.base / 'sandboxes'
+        host_root.mkdir(mode=0o700)
+        env = self.env | {'WRAPPER_HOST_SANDBOX_DIR': str(host_root),
+                          'WRAPPER_MACOS_INSTALLATION': str(root)}
+        common.save_host_preferences(value, env=env)
+        for restored, answer, expected in ((False, '', saved), (False, changed, changed), (True, '', saved)):
+            with self.subTest(restored=restored, answer=answer), \
+                    patch.dict(os.environ, env, clear=True), \
+                    patch.object(setup.PROFILE, 'prompt_for_provider', True), \
+                    patch.object(setup, 'verified_endpoint', return_value='default'), \
+                    patch.object(setup, 'acknowledge_network', return_value=True), \
+                    patch.object(setup, 'resource_and_ca_questions'), \
+                    patch('builtins.input', return_value=answer) as prompt, patch('builtins.print'):
+                if restored:
+                    pointer.unlink()
+                chosen, old = setup.questionnaire(advanced=False)
+                prompt.assert_called_once_with('Provider (' + ', '.join(PROFILE.auth) + f') [{saved}]: ')
+                self.assertEqual(old, None if restored else release)
+                self.assertEqual(chosen['auth'], expected)
+
+    def test_basic_provider_question_skips_profiles_with_zero_or_one_method(self):
+        for auth in ({}, {method: PROFILE.auth[method] for method in tuple(PROFILE.auth)[:1]}):
+            with self.subTest(auth=auth), patch.object(setup.PROFILE, 'auth', auth), \
+                    patch.object(setup.PROFILE, 'prompt_for_provider', True), \
+                    patch.object(setup, 'verified_endpoint', return_value='default'), \
+                    patch.object(setup, 'acknowledge_network', return_value=True), \
+                    patch.object(setup, 'resource_and_ca_questions'), patch('builtins.input') as prompt:
+                value = setup.basic_questionnaire(self.value.copy(), self.base, '')
+                prompt.assert_not_called()
+                self.assertEqual(value['auth'], next(iter(auth), 'none'))
+                self.assertEqual(value['network'], 'provider' if auth else 'mirror')
+
+    def test_cancelling_basic_provider_question_precedes_acknowledgement_and_preparation(self):
+        with patch.dict(os.environ, self.env, clear=True), \
+                patch.object(setup.PROFILE, 'prompt_for_provider', True), \
+                patch.object(setup, 'verified_endpoint', return_value='default'), \
+                patch.object(setup, 'acknowledge_network') as acknowledge, \
+                patch.object(setup, 'resource_and_ca_questions') as resources, \
+                patch('builtins.input', side_effect=EOFError), patch('builtins.print'), \
+                self.assertRaises(EOFError):
+            setup.questionnaire(advanced=False)
+        acknowledge.assert_not_called()
+        resources.assert_not_called()
+        self.assertFalse(self.calls())
+        self.assertFalse((self.home / '.local').exists())
 
     def test_basic_rejects_an_unreadable_bundle_before_preparation(self):
         value = self.value | {'trust_ca': True, 'ca_bundle': str(self.base / 'missing.pem')}
@@ -310,6 +382,35 @@ class SetupTests(unittest.TestCase):
                 setup.planned_paths(value)
         self.assertFalse(Path(value['installation']).exists())
         self.assertFalse(self.calls())
+
+    def test_windows_setup_reports_guest_capacity_and_global_wsl_settings(self):
+        readings = (
+            (12, 'MemTotal:       16777216 kB\nMemFree: 4096 kB\n', '12', '16384.0 MiB'),
+            (OSError('CPU count unavailable'), 'MemTotal: 1048576 kB\n', 'unavailable', '1024.0 MiB'),
+            (8, OSError('meminfo unavailable'), '8', 'unavailable'),
+            (8, 'MemFree: 4096 kB\n', '8', 'unavailable'),
+        )
+        for advanced in (False, True):
+            for cpus, meminfo, expected_cpus, expected_memory in readings:
+                with self.subTest(advanced=advanced, cpus=cpus, memory=meminfo):
+                    output = io.StringIO()
+                    environment = self.env | {'WRAPPER_WINDOWS_SETUP': '1', 'WRAPPER_HOST_CA_TRUST': '0'}
+                    with patch.dict(os.environ, environment, clear=True), \
+                            patch.object(setup.os, 'sysconf', side_effect=[cpus]) as read_cpus, \
+                            patch.object(setup.Path, 'read_text', autospec=True, side_effect=[meminfo]) as read_memory, \
+                            patch.object(setup, 'ask', side_effect=lambda label, default: default), \
+                            patch.object(setup.subprocess, 'run') as command, contextlib.redirect_stdout(output):
+                        setup.resource_and_ca_questions(self.value.copy(), advanced=advanced)
+                    read_cpus.assert_called_once_with('SC_NPROCESSORS_ONLN')
+                    read_memory.assert_called_once_with(Path('/proc/meminfo'), encoding='ascii')
+                    command.assert_not_called()
+                    text = output.getvalue()
+                    self.assertIn(f'Online CPUs: {expected_cpus}, total memory: {expected_memory}.', text)
+                    self.assertLess(text.index('WSL 2 machine resources'), text.index('Agent containers always run'))
+                    self.assertIn('processors and memory', text)
+                    self.assertIn(r'%USERPROFILE%\.wslconfig', text)
+                    self.assertIn('apply to all WSL 2 distributions', text)
+                    self.assertIn('wsl --shutdown stops all running WSL distributions', text)
 
     def test_host_ca_trust_handoff_skips_double_prompt_and_resolves_bundle(self):
         bundle = self.base / 'system-ca.crt'
@@ -574,7 +675,7 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(output.count('Invalid value: use a positive number of CPUs'), 1)
         self.assertEqual(output.count('Invalid value: use a positive integer process count'), 1)
         self.assertEqual(output.count('Invalid value: use whole seconds'), 1)
-        self.assertIn('Agent memory limit (integer with k, m or g unit) [4g]', output)
+        self.assertIn('Agent memory limit (integer with k, m or g unit) [6g]', output)
         self.assertIn('Session lifetime in seconds, 0 disables [0]', output)
         self.assertIn('do not limit workspace or state storage', output)
         _, release = self.release()
@@ -1376,6 +1477,67 @@ exec python3 -c 'import json,os; print(json.dumps(sorted(k for k in os.environ i
                     self.assertEqual(order, ['activate', 'reverify'])
                     self.assertEqual(reverify.call_args.args[1].parent, root / 'releases')
 
+    def test_selected_basic_provider_is_activated_only_after_passing_smoke(self):
+        self.value['runtime_dir'] = str(self.base / 'runtime')
+        root, old = self.release()
+        command = Path(self.value['command'])
+        setup.activate(root, old, command)
+        old_settings = (old / 'setup.json').read_bytes()
+        host_root = self.base / 'sandboxes'
+        host_root.mkdir(mode=0o700)
+        env = self.env | {'WRAPPER_HOST_SANDBOX_DIR': str(host_root),
+                          'WRAPPER_MACOS_INSTALLATION': str(root)}
+        preferences = common.save_host_preferences(self.value, env=env)
+        old_preferences = preferences.read_bytes()
+        profile = PROFILE.policy_profile(KEY_METHOD)
+
+        def prepare(value, *_args, **_kwargs):
+            value['proxy_image'] = 'a' * 64
+
+        def smoke(value, release, _selinux):
+            self.assertEqual(value['auth'], KEY_METHOD)
+            runtime = common.runtime_environment(value, release, overrides=False)
+            self.assertEqual(runtime[name('NETWORK_PROFILE')], profile)
+            self.assertNotIn(CREDENTIAL, runtime)
+            if smoke_fails:
+                raise common.SetupError('synthetic smoke failure')
+
+        patches = dict(check_prerequisites=None, verified_endpoint='unix:///synthetic/podman.sock',
+                       acknowledge_network=True, resource_and_ca_questions=None, planned_paths=root,
+                       prepare_service=env, image_identity='', engine_delegation=([], 'systemd', '6.6'),
+                       prepare_state=[], selinux_enabled=False, reverify_toolchains=None, offer_toolchain_restore=None)
+        for smoke_fails in (True, False):
+            with self.subTest(smoke_fails=smoke_fails), contextlib.ExitStack() as stack:
+                stack.enter_context(patch.dict(os.environ, env, clear=True))
+                stack.enter_context(patch.object(setup.PROFILE, 'prompt_for_provider', True))
+                stack.enter_context(patch.object(setup.sys.stdin, 'isatty', return_value=True))
+                stack.enter_context(patch.object(setup.sys.stdout, 'isatty', return_value=True))
+                for attribute, result in patches.items():
+                    stack.enter_context(patch.object(setup, attribute, return_value=result))
+                stack.enter_context(patch.object(setup, 'prepare_artifacts', side_effect=prepare))
+                stack.enter_context(patch.object(setup, 'smoke', side_effect=smoke))
+                prompt = stack.enter_context(patch('builtins.input', return_value=KEY_METHOD))
+                printed = stack.enter_context(patch('builtins.print'))
+                if smoke_fails:
+                    with self.assertRaisesRegex(common.SetupError, 'synthetic smoke failure'):
+                        setup.main(advanced=False)
+                    self.assertEqual((root / 'current').resolve(), old)
+                    self.assertEqual((old / 'setup.json').read_bytes(), old_settings)
+                    self.assertEqual(preferences.read_bytes(), old_preferences)
+                    self.assertEqual(list(old.parent.iterdir()), [old])
+                else:
+                    setup.main(advanced=False)
+                    active = (root / 'current').resolve()
+                    self.assertNotEqual(active, old)
+                    saved = common.load(active / 'setup.json')
+                    self.assertEqual(saved['auth'], KEY_METHOD)
+                    self.assertEqual(json.loads(preferences.read_bytes())['auth'], KEY_METHOD)
+                    managed = common.runtime_environment(saved, active)
+                    self.assertEqual(managed[name('NETWORK_PROFILE')], profile)
+                    self.assertTrue(any(f'Supply {CREDENTIAL}' in str(item.args)
+                                        for item in printed.call_args_list))
+                prompt.assert_called_once_with('Provider (' + ', '.join(PROFILE.auth) + f') [{PROVIDER_METHOD}]: ')
+
     # SELinux engines (support-enforcing-selinux-sessions, design D3 and D4) -----
 
     def selinux_main(self, *, selinux=True, consent=True, accessible=(), label=None, extra_env=None):
@@ -1757,7 +1919,7 @@ exec python3 -c 'import json,os; print(json.dumps(sorted(k for k in os.environ i
         self.assertEqual(upgraded['schema_version'], common.SCHEMA_VERSION)
         self.assertFalse(set(common.DELEGATION) & set(upgraded))
         self.assertEqual({k: upgraded[k] for k in common.BUDGETS},
-                         dict(memory_limit='4g', cpu_limit='2', pids_limit='512', run_timeout='0'))
+                         dict(memory_limit='6g', cpu_limit='4', pids_limit='1024', run_timeout='0'))
         for data in (legacy | {'memory_limit': '8g'}, legacy | {'unknown': 'x'},
                      {k: v for k, v in legacy.items() if k != 'yolo'}):
             path.write_text(json.dumps(data))
@@ -2111,7 +2273,7 @@ printf 'APP_TTY=%s ARGS=%s\\n' "$terminal" "$*"
                 self.assertNotIn(name('MAINTENANCE'), run.call_args.args[1])
                 self.assertNotIn(CREDENTIAL, run.call_args.args[1])
                 self.assertIn('unrestricted ' + ('1' if trust else '0'), run.call_args.kwargs['input'])
-                self.assertIn(' 4294967296 2000000000 512 cpu,memory,pids cgroup systemd <<', run.call_args.kwargs['input'])
+                self.assertIn(' 6442450944 4000000000 1024 cpu,memory,pids cgroup systemd <<', run.call_args.kwargs['input'])
                 workspace = Path(run.call_args.kwargs['cwd'])
                 self.assertNotEqual(workspace, Path.cwd())
                 self.assertFalse(workspace.exists())
@@ -2653,7 +2815,7 @@ exec python3 -c 'import os,signal; print(os.getpid(),flush=True); signal.pause()
         self.assertEqual(seeded_basic['config_dir'], '')
         self.assertTrue(seeded_basic['worktree'])
         self.assertEqual(seeded_basic['run_timeout'], '3600')
-        self.assertEqual(seeded_basic['memory_limit'], '4g')
+        self.assertEqual(seeded_basic['memory_limit'], '6g')
         self.assertFalse((host_root / PROFILE.name / 'state').exists())
         # Advanced setup proposes saved memory_limit='8g' and isolated path from preferences.json.
         with patch.dict(os.environ, env, clear=True), \

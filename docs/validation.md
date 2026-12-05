@@ -1,5 +1,74 @@
 # Validation evidence
 
+## Adoption of `sandbox-ref-59` (2026-12-05)
+
+Adopted `sandbox-ref-57` through `sandbox-ref-59`, commit `413bca58abcb01c87d5c9d28a5608884f1cbec02`.
+The propagation tool applied ten updates to shared files. Both thin entries match the
+reference. The README and six platform and operator guides match the tag's
+rendered output.
+
+The adoption checklist used map SHA-256
+`f124dcd8048337ee3be59f9bd09a2c22206f56bb2c7fb809929868ab1091155b`. The [reference release evidence](../../sandbox-container/docs/validation.md#release-sandbox-ref-59-2026-12-05)
+records the shared fixture suites and tag-tier runner attempts. The
+wrapper used independent `gpt-6-luna` host checks on the session's Linux
+aarch64 environment with private workspace scratch. The real runner attempts
+below shared the rootless Podman engine and ran sequentially.
+
+| Check | Result |
+| --- | --- |
+| `python3 -B -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile` | Passed. 48 tests, including the tagged sibling comparison. |
+| Host synthetic wrapper, setup, profile, image pin and fixture checks | 88 cases with eight restricted socket subcase failures and one mirror setup socket error. Pi main reproduced all nine outcomes. The protected path case skipped on the first run and passed on a focused rerun using a private workspace state root. Restricted fixture failures occur when the fake control process tries to open an `AF_UNIX` socket in the session. |
+| Wrapper and setup cases on Rocky Linux 9 | Six restricted wrapper cases and all 15 setup wrapper tests passed in offline, disposable containers using Python 3.9.25. The setup rerun used a non-root user and a fake engine reporting the native architecture. The mirror questionnaire passed. |
+| Provider and desktop preferences (before the provider change below) | Basic setup required an explicit initial choice, preserved the saved Gemini choice on recovery and left the selected release and preferences intact after a failed candidate smoke check. The four authentication names selected their existing protected profiles and printed the corresponding key guidance with synthetic state. |
+| `podman build --pull=never --tag localhost/pi-container-engine:latest launcher/engine` | Unavailable (125). The pinned Podman 6.2.0 base was absent. Image identity and capability label remain unverified. |
+| `podman build --pull=never --tag localhost/pi-container:latest .` | Unavailable (125). The pinned Node base was absent and the Docker Hub registry was unreachable in this session. |
+| `bash tests/run-runtime.sh --setup-runtime` | Unavailable (1). The runtime image was absent, and the runner stopped at its image preflight. |
+| `bash tests/run-runtime.sh --qualification` | Unavailable (1). The runtime image was absent, and the runner stopped at its image preflight. |
+| `bash tests/run-runtime.sh --wrapper` | Unavailable (1). The runtime image was absent, and the runner stopped at its image preflight. |
+| `bash tests/run-runtime.sh` | Unavailable (1). The runtime image was absent, and the runner stopped at its image preflight. |
+| `bash tests/run-runtime.sh --network` | Unavailable (1). The runtime image was absent, and the runner stopped at its image preflight. |
+| Static checks | Bash syntax, tagged render check, `git diff --check` and strict OpenSpec change validation passed. |
+
+### Provider methods aligned with OpenCode
+
+The provider question now offers OpenCode's methods: `anthropic`, `openai`,
+`openrouter` and `opencode-zen`. The `gemini` method and its `gemini-api`
+profile are removed, and the default policy moves to revision
+`pi-2026-12-05-v1`. The operator confirmed that Pi 1.5.2 supports OpenCode Zen
+with `OPENCODE_API_KEY`. These checks ran on 2026-12-05 in a later Claude Code
+session on the same Linux aarch64 environment, with independent Haiku
+subagents and private workspace scratch storage. They supersede the provider
+row above, which recorded the Gemini configuration.
+
+| Check | Result |
+| --- | --- |
+| `python3 -B -m unittest tests.test_agent_profile tests.test_alignment tests.test_reference_copy tests.test_image_pins` | 57 tests: 56 passed and 1 skipped (`test_protected_path_and_writable_overlap` needs `SANDBOX_TEST_STATE_ROOT`). The new profile, policy and launcher part agree, and the shared files still match `sandbox-ref-59`. |
+| `python3 -B -m unittest tests.test_setup_wrapper tests.test_wrapper` on the host | 31 tests: 8 failures and 1 error, all `PermissionError` at `socket(AF_UNIX)`, the same nine session outcomes recorded above. The provider cases passed: the four choices in profile order, a saved `opencode-zen` default on rerun and desktop recovery, `OPENCODE_API_KEY` guidance, saved `gemini` preferences stopping setup with `Invalid network/authentication choice.` without changes, and help listing the four credentials without Gemini. |
+| `--container-help` without Podman or `.version` | Lists `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY` and `OPENCODE_API_KEY`, and `opencode-zen: opencode.ai`. No Gemini variable or host. |
+| `tools/render_docs.py --target ../pi-container --tag sandbox-ref-59` | Regenerated the README and `docs/windows.md` from the new profile. The `--check` run passed. |
+| OpenCode Zen traffic through the logging proxy (task 5.4) | Unavailable. `localhost/pi-container` was absent and could not be built: the pinned Node base was absent and the proxy refused the npm registry (502). The `opencode.ai:443` host comes from the OpenCode Zen documentation and OpenCode's measured profile. The policy's `tested.cli` records that `opencode-zen` is not yet measured on Pi. |
+| markdownlint | Unavailable: no markdownlint binary or image, and the registry was unreachable. A blank-line check for MD022 and MD032 found no new findings in the edited documentation. |
+| Host synthetic suites: `test_reference_copy`, `test_alignment`, `test_agent_profile`, `test_image_pins`, `test_wrapper`, `test_setup_wrapper` and `test_qualification`, with private workspace `SANDBOX_TEST_TMPDIR` and `SANDBOX_TEST_STATE_ROOT` | 142 tests: 8 failures, 15 errors and 8 skips. All 23 failures and errors are `PermissionError` at `socket(AF_UNIX)`: the nine wrapper and setup outcomes above and 14 Unix-fixture contracts of `test_qualification`. The 8 skips need a disposable native rootless harness. The protected path case passed with the private state root. |
+| Pi `main` baseline (`9775615`, exported with `git archive`): `test_wrapper` and `test_setup_wrapper` | 29 tests with the same nine `AF_UNIX` outcomes, with a `gemini-api` subcase where the change has `opencode-zen`. The change adds no host failure. |
+| Wrapper and setup cases on Rocky Linux 9.8 (Python 3.9.25) | Offline, disposable containers with a named non-root user (uid 1000) and a private `/work` scratch directory. All 16 setup wrapper tests passed, including the four choices, the saved `opencode-zen` default and the rejected `gemini` preferences. All six restricted wrapper cases passed: each of the four profiles forwards only its own key, and `GEMINI_API_KEY` and `GOOGLE_API_KEY` set on the host reach no session. Two earlier attempts failed because of the harness, not the change: `/tmp` scratch was refused as an unsafe protected path, and then uid 1000 had no passwd entry (`id: cannot find name for user ID 1000`). |
+| `bash tests/run-runtime.sh` modes `--setup-runtime`, `--qualification`, `--wrapper`, default and `--network` | Unavailable (1). Each stopped at its image preflight (`Build the Pi image first`) because `localhost/pi-container:latest` was absent. These attempts shared the session's Podman engine (Podman 6.2.0 on `tcp://127.0.0.1:2375`) with the first Rocky Linux attempt. The Rocky Linux reruns that passed ran alone. |
+| Static checks | `bash -n` on the entry, `agent/launcher.sh` and the runner scripts, `git diff --check` and `openspec validate adopt-sandbox-ref-59 --strict` passed. |
+
+### Follow-up after closure
+
+- Run `bash tools/adoption-run.sh ../pi-container sandbox-ref-57 sandbox-ref-59`
+  from the reference checkout on native Linux or WSL with the prepared images.
+- Measure Pi 1.5.2's OpenCode Zen traffic with a dummy `OPENCODE_API_KEY`
+  through the logging proxy, with and without the restricted controls, and
+  confirm `opencode.ai:443` as the only provider destination.
+- With a real OpenCode Zen key, open a Pi provider session through
+  `opencode-zen` and record the authenticated result.
+- Verify both setup modes and CPU and memory replacement guidance on Apple
+  Silicon. With a registered image toolchain and delegated controllers,
+  measure the default engine's 2 CPUs, 4 GiB and 921 tasks.
+- On Windows PowerShell 5.1, verify the live WSL CPU and memory display,
+  portable Pi preferences and `tools/windows-validate.ps1`.
+
 ## Adoption of `sandbox-ref-57` (2026-12-04)
 
 Propagated `sandbox-ref-38 -> sandbox-ref-57` directly. The old manifest commit

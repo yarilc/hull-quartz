@@ -1,12 +1,13 @@
 {
   "schema_version": 1,
-  "revision": "pi-2026-11-10-v1",
-  "source_date": "2026-11-10",
+  "revision": "pi-2026-12-05-v1",
+  "source_date": "2026-12-05",
   "sources": [
-    "https://github.com/earendil-works/pi-coding-agent/blob/main/docs/providers.md"
+    "https://github.com/earendil-works/pi-coding-agent/blob/main/docs/providers.md",
+    "https://opencode.ai/docs/zen"
   ],
   "tested": {
-    "cli": "1.5.2 (version query, static endpoint inventory and logging-proxy runs on 2026-11-18)",
+    "cli": "1.5.2 (version query, static endpoint inventory and logging-proxy runs on 2026-11-18; opencode-zen not yet measured)",
     "node": "22 (image base)",
     "authentication": "unverified: operator API-key requests for the four profiles not yet run"
   },
@@ -15,9 +16,9 @@
       "destinations": [{"host": "api.anthropic.com", "port": 443}]},
     "openai-api": {"authentication": "openai", "disable_optional_traffic": true,
       "destinations": [{"host": "api.openai.com", "port": 443}]},
-    "gemini-api": {"authentication": "gemini", "disable_optional_traffic": true,
-      "destinations": [{"host": "generativelanguage.googleapis.com", "port": 443}]},
     "openrouter-api": {"authentication": "openrouter", "disable_optional_traffic": true,
-      "destinations": [{"host": "openrouter.ai", "port": 443}]}
+      "destinations": [{"host": "openrouter.ai", "port": 443}]},
+    "opencode-zen": {"authentication": "opencode-zen", "disable_optional_traffic": true,
+      "destinations": [{"host": "opencode.ai", "port": 443}]}
   }
 }

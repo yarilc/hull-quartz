@@ -43,6 +43,10 @@ cd /path/to/my-project
 pi-container
 ```
 
+Both setup modes ask for the Podman Machine's CPU count and memory. To change
+either value on an existing machine, follow setup's manual removal guidance
+and rerun setup. Removing the machine deletes its guest-resident data.
+
 ### Windows (PowerShell 5.1 / 7)
 
 Prerequisites: `podman.exe` (Podman 6.0+ recommended for host CA import), WSL, and PowerShell script execution enabled (`RemoteSigned`). Stop `podman-machine-default` if it is running; `--container-install` initializes and manages the shared dedicated `sandboxes` Podman Machine automatically and persists wrapper state, shared directories, mirror profiles, preferences, and toolchain recipes on Windows under `%USERPROFILE%\.config\sandboxes\` with user-only NTFS permissions (see [docs/windows.md](docs/windows.md)):
@@ -87,8 +91,8 @@ Restricted modes never fall back to `unrestricted` automatically.
 | --- | --- | --- |
 | `anthropic` | export `ANTHROPIC_API_KEY` (Windows: `$env:ANTHROPIC_API_KEY`) | `api.anthropic.com` |
 | `openai` | export `OPENAI_API_KEY` (Windows: `$env:OPENAI_API_KEY`) | `api.openai.com` |
-| `gemini` | export `GEMINI_API_KEY` (Windows: `$env:GEMINI_API_KEY`) | `generativelanguage.googleapis.com` |
 | `openrouter` | export `OPENROUTER_API_KEY` (Windows: `$env:OPENROUTER_API_KEY`) | `openrouter.ai` |
+| `opencode-zen` | export `OPENCODE_API_KEY` (Windows: `$env:OPENCODE_API_KEY`) | `opencode.ai` |
 
 > **Provider mode limit (residual exfiltration):** destination and TLS SNI binding cannot distinguish your credentials from attacker-supplied ones, so any allowed host listed above can receive workspace data sent with a foreign API key or account. Neither this disclosure nor reducing allowed hosts removes that channel; only `offline` mode starts without any external channel.
 
@@ -118,4 +122,4 @@ eligible absolute configuration path in shared mode.
 
 **Contracts & maintainers:** [Setup reference](docs/setup.md) · [Network contract](docs/network-contract.md) · [Validation record](docs/validation.md)
 
-Shared components and user guides adopted from `sandbox-container` `sandbox-ref-57`.
+Shared components and user guides adopted from `sandbox-container` `sandbox-ref-59`.

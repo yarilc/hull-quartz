@@ -30,9 +30,11 @@ NOTICE = 'PI_CONTAINER_YOLO has no effect: Pi has no tool-approval layer'
 TRUE = ('1', 'true', 'TrUe', 'yes', 'YES')
 FALSE = ('', '0', 'false', 'FaLsE', 'no', 'nO')
 KEYS = {'anthropic-api': 'ANTHROPIC_API_KEY', 'openai-api': 'OPENAI_API_KEY',
-        'gemini-api': 'GEMINI_API_KEY', 'openrouter-api': 'OPENROUTER_API_KEY'}
+        'openrouter-api': 'OPENROUTER_API_KEY', 'opencode-zen': 'OPENCODE_API_KEY'}
 HOSTS = {'anthropic-api': 'api.anthropic.com', 'openai-api': 'api.openai.com',
-         'gemini-api': 'generativelanguage.googleapis.com', 'openrouter-api': 'openrouter.ai'}
+         'openrouter-api': 'openrouter.ai', 'opencode-zen': 'opencode.ai'}
+# Pi still reads these, but no profile offers Gemini: no session receives them.
+GEMINI_KEYS = ('GEMINI_API_KEY', 'GOOGLE_API_KEY')
 RESTRICTED = ('PI_OFFLINE=1', 'PI_SKIP_VERSION_CHECK=1', 'PI_TELEMETRY=0')
 
 
@@ -120,6 +122,8 @@ class WrapperTests(unittest.TestCase):
                      'default: 256M', *KEYS.values(), 'PI_CONTAINER_ENV_VARS lists them',
                      'PI_OFFLINE=1, PI_SKIP_VERSION_CHECK=1', *(f'{p}: {h}' for p, h in HOSTS.items())):
             self.assertIn(text, result.stdout)
+        for text in ('GEMINI_API_KEY', 'gemini-api', 'generativelanguage.googleapis.com'):
+            self.assertNotIn(text, result.stdout)
         self.assertLess(result.stdout.index('PI_CONTAINER_NETWORK'), result.stdout.index('PI_CONTAINER_YOLO'))
         self.assertFalse(self.log.exists())
         self.assertEqual(sorted(p.name for p in self.home.iterdir()), [])
@@ -261,7 +265,7 @@ class RestrictedTests(WrapperTests):
         shutil.copyfile(ROOT / 'agent/policies/default.json', self.policy)
         self.runtime = self.base / 'runtime'
         self.runtime.mkdir(mode=0o700)
-        self.keys = {name: 'host-' + name for name in KEYS.values()}
+        self.keys = {name: 'host-' + name for name in (*KEYS.values(), *GEMINI_KEYS)}
         self.restricted = {'FAKE_NETWORK': '1', 'FAKE_INFO': 'true linux true',
                            'CONTAINER_HOST': 'unix:///run/service.sock', **self.keys,
                            'FAKE_PLATFORM': json.dumps({
@@ -361,6 +365,7 @@ class RestrictedTests(WrapperTests):
                 create = self.agent_create()
                 environment = self.environment(create)
                 self.assertEqual([e for e in environment if e in KEYS.values()], [key])
+                self.assertTrue({e.split('=')[0] for e in environment}.isdisjoint(GEMINI_KEYS))
                 self.assertIn(f'skipping {other}', result.stderr)
                 self.assertFalse(any(value in ' '.join(create) for value in self.keys.values()))
 

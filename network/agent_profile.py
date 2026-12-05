@@ -113,6 +113,7 @@ class Profile:
         # Variables (and '_'-terminated prefixes) the agent itself reads; toolchains cannot set them.
         self.protected_env = tuple(native.get('protected_env', ()))
         self.auth = {key: dict(item) for key, item in value['auth'].items()}
+        self.prompt_for_provider = value.get('prompt_for_provider', False)
 
     def env(self, suffix):
         if suffix not in SUFFIXES:
@@ -154,7 +155,9 @@ class Profile:
 
 def validate(value):
     fields(value, ('schema', 'name', 'display_name', 'wrapper', 'env_prefix', 'label_namespace',
-                   'identifiers', 'images', 'install', 'native', 'auth'))
+                   'identifiers', 'images', 'install', 'native', 'auth'), ('prompt_for_provider',))
+    if type(value.get('prompt_for_provider', False)) is not bool:
+        fail('prompt_for_provider')
     if type(value['schema']) is not int or value['schema'] != SCHEMA:
         fail('unsupported schema')
     name = string(value['name'], NAME, 'name')
