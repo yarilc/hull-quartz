@@ -16,10 +16,10 @@ ROOT = Path(__file__).resolve().parents[1]
 VERSION = (ROOT / '.version').read_text().strip()
 
 
-@unittest.skipUnless(os.environ.get('SANDBOX_RUNTIME_TESTS') == '1', 'requires real rootless WSL engine')
+@unittest.skipUnless(os.environ.get('HULL_RUNTIME_TESTS') == '1', 'requires real rootless WSL engine')
 class SetupRuntime(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix='setup-acceptance-', dir=os.environ['SANDBOX_TEST_STATE_ROOT'])
+        self.tmp = tempfile.TemporaryDirectory(prefix='setup-acceptance-', dir=os.environ['HULL_TEST_STATE_ROOT'])
         self.addCleanup(self.tmp.cleanup)
         self.base = Path(self.tmp.name)
         self.home = self.base / 'home'
@@ -27,7 +27,7 @@ class SetupRuntime(unittest.TestCase):
         self.workspace = self.base / 'workspace with spaces'
         self.workspace.mkdir()
         self.root = self.base / 'installation'
-        self.command = self.base / 'bin/pi-container'
+        self.command = self.base / 'bin/hull-quartz'
         self.env = {'PATH': os.environ['PATH'], 'HOME': str(self.home),
                     'CONTAINER_HOST': os.environ['CONTAINER_HOST']}
         self.tags = set()
@@ -37,9 +37,9 @@ class SetupRuntime(unittest.TestCase):
         self.proxy_selection.write_text(self.build_proxy(ROOT / 'network'))
         prepared_proxy = self.proxy_selection.read_text()
         prepared_runtime = subprocess.check_output([self.real_podman, 'image', 'inspect',
-            '--format', '{{.Id}}', os.environ.get('PI_CONTAINER_IMAGE', 'localhost/pi-container:latest')],
+            '--format', '{{.Id}}', os.environ.get('HULL_QUARTZ_IMAGE', 'localhost/hull-quartz:latest')],
             env=self.env, text=True).strip()
-        engine_ref = os.environ.get('PI_CONTAINER_ENGINE_IMAGE', 'localhost/pi-container-engine:latest')
+        engine_ref = os.environ.get('HULL_QUARTZ_ENGINE_IMAGE', 'localhost/hull-quartz-engine:latest')
         engine_lookup = subprocess.run([self.real_podman, 'image', 'inspect', '--format', '{{.Id}}', engine_ref],
                                        env=self.env, capture_output=True, text=True, timeout=60)
         prepared_engine = engine_lookup.stdout.strip() if engine_lookup.returncode == 0 else ''
@@ -51,23 +51,23 @@ class SetupRuntime(unittest.TestCase):
         engine_shim = ''
         if prepared_engine:
             engine_shim = (
-                "if args[:2] == ['image','exists'] and args[-1] in " + repr(('localhost/pi-container-engine:latest', prepared_engine)) + ": sys.exit(0)\n"
-                + "if args[:2] == ['image','inspect'] and '{{.Id}}' in args and args[-1] in " + repr(('localhost/pi-container-engine:latest', prepared_engine)) + ":\n"
+                "if args[:2] == ['image','exists'] and args[-1] in " + repr(('localhost/hull-quartz-engine:latest', prepared_engine)) + ": sys.exit(0)\n"
+                + "if args[:2] == ['image','inspect'] and '{{.Id}}' in args and args[-1] in " + repr(('localhost/hull-quartz-engine:latest', prepared_engine)) + ":\n"
                 + ' print(' + repr(prepared_engine) + '); sys.exit(0)\n'
             )
         shim.write_text('#!/usr/bin/env python3\nimport os,sys\nfrom pathlib import Path\n'
             + 'args=sys.argv[1:]\n'
             + "if (os.environ.get('PI_TEST_REJECT_QUALIFICATION') == '1' and args[:2] == ['network','create']\n"
-            + "    and any(arg.startswith('pi-container-qualification-') for arg in args[2:])):\n"
+            + "    and any(arg.startswith('hull-quartz-qualification-') for arg in args[2:])):\n"
             + " print('synthetic qualification network refusal', file=sys.stderr); sys.exit(125)\n"
             + " print('synthetic qualification network refusal', file=sys.stderr); sys.exit(125)\n"
-            + "if args[:2] == ['image','exists'] and args[-1] in " + repr(('localhost/pi-container:latest', prepared_runtime)) + ":\n"
+            + "if args[:2] == ['image','exists'] and args[-1] in " + repr(('localhost/hull-quartz:latest', prepared_runtime)) + ":\n"
             + ' sys.exit(1 if Path(' + repr(str(self.base / 'withhold-runtime')) + ').exists() else 0)\n'
-            + "if args[:2] == ['image','inspect'] and '{{.Id}}' in args and args[-1] in " + repr(('localhost/pi-container:latest', prepared_runtime)) + ":\n"
+            + "if args[:2] == ['image','inspect'] and '{{.Id}}' in args and args[-1] in " + repr(('localhost/hull-quartz:latest', prepared_runtime)) + ":\n"
             + ' print(' + repr(prepared_runtime) + '); sys.exit(0)\n'
             + engine_shim
-            + "if args[:2] == ['image','exists'] and args[-1] in " + repr(('localhost/pi-egress:local', prepared_proxy)) + ": sys.exit(0)\n"
-            + "if args[:2] == ['image','inspect'] and args[-1] in " + repr(('localhost/pi-egress:local', prepared_proxy)) + ":\n"
+            + "if args[:2] == ['image','exists'] and args[-1] in " + repr(('localhost/hull-quartz-egress:local', prepared_proxy)) + ": sys.exit(0)\n"
+            + "if args[:2] == ['image','inspect'] and args[-1] in " + repr(('localhost/hull-quartz-egress:local', prepared_proxy)) + ":\n"
             + ' print(Path(' + repr(str(self.proxy_selection)) + ').read_text().strip()); sys.exit(0)\n'
             + 'os.execv(' + repr(self.real_podman) + ',[' + repr(self.real_podman) + ',*args])\n')
         shim.chmod(0o700)
@@ -119,7 +119,7 @@ class SetupRuntime(unittest.TestCase):
     def setup_run(self, mode, source=ROOT, login_prompt=True, ca=False, method='openrouter'):
         answers = self.answers(mode, ca=ca, method=method)
         # API-key methods only: setup reports authentication pending without a login prompt.
-        return pty_run(['bash', str(source / 'pi-container.sh'), '--container-advanced-setup'],
+        return pty_run(['bash', str(source / 'hull-quartz.sh'), '--hull-advanced-setup'],
                        self.env, self.workspace, answers, timeout=180)
 
     def check_managed_provider_bootstrap(self, release, launch_env, ca_digest):
@@ -137,7 +137,7 @@ class SetupRuntime(unittest.TestCase):
         self.assertEqual(refused.stdout, '')
         self.assertEqual({path: path.read_bytes() for path in report_dir.glob('*.json')}, before)
 
-        command = [str(self.command), '--container-shell']
+        command = [str(self.command), '--hull-shell']
         marker = 'PI_BOOTSTRAP_INPUT_OK'
         progress = 'running local qualification before starting the session'
         qualified = subprocess.run(command, cwd=self.workspace, env=api_env, input=f'printf {marker}\n',
@@ -191,7 +191,7 @@ class SetupRuntime(unittest.TestCase):
         self.assertRegex(first['engine_image'], r'^(?:sha256:)?[0-9a-f]{64}$')
         self.assertNotIn('podman', first)
         self.assertNotIn('delegation_socket', first)
-        guard = (release / 'network/bin/sandbox-egress-guard').read_bytes()
+        guard = (release / 'network/bin/hull-egress-guard').read_bytes()
         # No exported wrapper/network settings in this fresh launch environment.
         result = subprocess.run([str(self.command), '--version'], cwd=self.workspace,
                                 env={'PATH': self.env['PATH'], 'HOME': self.env['HOME']},
@@ -232,7 +232,7 @@ class SetupRuntime(unittest.TestCase):
         self.assertEqual(code, 0, output)
         second = (self.root / 'current').resolve()
         self.assertNotEqual(release, second)
-        self.assertEqual((second / 'network/bin/sandbox-egress-guard').read_bytes(), guard)
+        self.assertEqual((second / 'network/bin/hull-egress-guard').read_bytes(), guard)
         self.assertNotIn('Packaged guard', output)
         self.assertTrue(release.exists())
         self.assertEqual(report.read_bytes(), original_report)
@@ -245,7 +245,7 @@ class SetupRuntime(unittest.TestCase):
         self.assertEqual(len(offline_reports), 1)
         offline_report = offline_reports[0].read_bytes()
         self.assertEqual(json.loads(offline_report)['identity']['mode'], 'offline')
-        self.assertEqual((active / 'network/bin/sandbox-egress-guard').read_bytes(), guard)
+        self.assertEqual((active / 'network/bin/hull-egress-guard').read_bytes(), guard)
         # A reviewed update with an intentionally failing smoke must not activate.
         source = self.base / 'failed-source'
         shutil.copytree(active, source)
@@ -268,7 +268,7 @@ class SetupRuntime(unittest.TestCase):
         self.assertEqual(code, 0, output)
         release = (self.root / 'current').resolve()
         self.assertFalse((release / 'network/bin').exists())
-        result = subprocess.run([str(self.command), '--container-shell'], cwd=self.workspace,
+        result = subprocess.run([str(self.command), '--hull-shell'], cwd=self.workspace,
                                 env={'PATH': self.env['PATH'], 'HOME': self.env['HOME']},
                                 input='printf SETUP_SHELL_OK\n', capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -276,7 +276,7 @@ class SetupRuntime(unittest.TestCase):
         # Move the managed command through the actual wizard, then verify that
         # no obsolete host entry point is left behind in the former workspace.
         previous_command = self.command
-        self.command = self.base / 'relocated-bin/pi-container'
+        self.command = self.base / 'relocated-bin/hull-quartz'
         code, output = self.setup_run('unrestricted')
         self.assertEqual(code, 0, output)
         self.assertFalse(previous_command.exists())
@@ -288,7 +288,7 @@ class SetupRuntime(unittest.TestCase):
 
     def test_wrapper_built_runtime_passes_the_staleness_check(self):
         # With no reusable runtime image, setup builds through the installed
-        # wrapper (its build-only --container-build) under its own maintenance.
+        # wrapper (its build-only --hull-build) under its own maintenance.
         (self.base / 'withhold-runtime').touch()
         code, output = self.setup_run('unrestricted')
         for line in output.splitlines():
@@ -315,7 +315,7 @@ class SetupRuntime(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn(VERSION, result.stdout)
         self.assertNotIn('is stale', result.stderr)
-        self.assertNotIn('PI_CONTAINER_YOLO', result.stderr)
+        self.assertNotIn('HULL_QUARTZ_YOLO', result.stderr)
 
     def test_mirror_setup_and_new_terminal_launch(self):
         code, output = self.setup_run('mirror')
@@ -350,7 +350,7 @@ class SetupRuntime(unittest.TestCase):
         self.assertIn('Authentication: pending', output)
         self.assertIn('OPENCODE_API_KEY', output)
         self.assertNotIn('generativelanguage.googleapis.com', output)
-        self.assertNotIn('PI_CONTAINER_YOLO', output)
+        self.assertNotIn('HULL_QUARTZ_YOLO', output)
         release = (self.root / 'current').resolve()
         saved = json.loads((release / 'setup.json').read_text())
         self.tags.add(saved['image'])
@@ -361,4 +361,4 @@ class SetupRuntime(unittest.TestCase):
                                 stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn(VERSION, result.stdout)
-        self.assertNotIn('PI_CONTAINER_YOLO', result.stderr)
+        self.assertNotIn('HULL_QUARTZ_YOLO', result.stderr)

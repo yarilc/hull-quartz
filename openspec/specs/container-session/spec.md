@@ -72,16 +72,16 @@ A handled signal during creation SHALL start shutdown at once. The wrapper SHALL
 
 ### Requirement: Optional session lifetime limit
 
-`PI_CONTAINER_RUN_TIMEOUT` SHALL set the native engine lifetime of the session container in whole seconds. When it is unset, empty or `0`, no lifetime limit SHALL apply. Any other value that is not a positive decimal integer of at most ten digits SHALL fail with status 1 before engine queries. The limit SHALL be independent of the wrapper's interruption and cleanup deadlines.
+`HULL_QUARTZ_RUN_TIMEOUT` SHALL set the native engine lifetime of the session container in whole seconds. When it is unset, empty or `0`, no lifetime limit SHALL apply. Any other value that is not a positive decimal integer of at most ten digits SHALL fail with status 1 before engine queries. The limit SHALL be independent of the wrapper's interruption and cleanup deadlines.
 
 #### Scenario: Lifetime disabled by default
 
-- **WHEN** `PI_CONTAINER_RUN_TIMEOUT` is unset
+- **WHEN** `HULL_QUARTZ_RUN_TIMEOUT` is unset
 - **THEN** the session container is created without a lifetime limit
 
 #### Scenario: Lifetime expires
 
-- **WHEN** `PI_CONTAINER_RUN_TIMEOUT=60` is set and the application is still running after 60 seconds
+- **WHEN** `HULL_QUARTZ_RUN_TIMEOUT=60` is set and the application is still running after 60 seconds
 - **THEN** the engine stops the session container
 - **AND** the wrapper prints a stderr notice that the session lifetime limit was reached
 - **AND** the wrapper exits with the engine client's status and removes only its owned container
@@ -93,38 +93,38 @@ A handled signal during creation SHALL start shutdown at once. The wrapper SHALL
 
 #### Scenario: Invalid lifetime value
 
-- **WHEN** `PI_CONTAINER_RUN_TIMEOUT` is negative, fractional or non-numeric
+- **WHEN** `HULL_QUARTZ_RUN_TIMEOUT` is negative, fractional or non-numeric
 - **THEN** the wrapper exits with status 1 and names the variable before any engine query or state creation
 
 ### Requirement: Explicit network mode admission
 
-Ordinary Pi and shell launches SHALL use the effective `PI_CONTAINER_NETWORK`, explicit or from the managed launcher. An unset or empty mode SHALL select `provider`. A provider launch without its protected installation or provider settings SHALL exit with status 1 and a `setup required:` message. The message SHALL name `--container-setup` and the explicit-mode alternative. The refusal SHALL come before engine queries, state creation or image operations. It SHALL NOT prompt, run setup or start an application. A mirror launch SHALL require a protected installation, a private egress runtime directory and an immutable proxy image setting. Help, setup, `--container-toolchain`, `--container-mirror` and `--container-qualify` keep their own checks.
+Ordinary Pi and shell launches SHALL use the effective `HULL_QUARTZ_NETWORK`, explicit or from the managed launcher. An unset or empty mode SHALL select `provider`. A provider launch without its protected installation or provider settings SHALL exit with status 1 and a `setup required:` message. The message SHALL name `--hull-setup` and the explicit-mode alternative. The refusal SHALL come before engine queries, state creation or image operations. It SHALL NOT prompt, run setup or start an application. A mirror launch SHALL require a protected installation, a private egress runtime directory and an immutable proxy image setting. Help, setup, `--hull-toolchain`, `--hull-mirror` and `--hull-qualify` keep their own checks.
 
 #### Scenario: Existing invocation without a mode
 
-- **WHEN** a user runs `pi-container.sh` with no `PI_CONTAINER_NETWORK` and no provider settings, interactively or with redirected input
+- **WHEN** a user runs `hull-quartz.sh` with no `HULL_QUARTZ_NETWORK` and no provider settings, interactively or with redirected input
 - **THEN** it exits with status 1 and the setup-required message before any engine call, without application output, state or runtime resources
-- **AND** the message names `bash <wrapper> --container-setup` and states that an operator can set `PI_CONTAINER_NETWORK` explicitly
+- **AND** the message names `bash <wrapper> --hull-setup` and states that an operator can set `HULL_QUARTZ_NETWORK` explicitly
 
 #### Scenario: Empty mode with provider settings
 
-- **WHEN** `PI_CONTAINER_NETWORK` is empty and the provider settings select a protected installation
+- **WHEN** `HULL_QUARTZ_NETWORK` is empty and the provider settings select a protected installation
 - **THEN** the launch runs in provider mode
 
 #### Scenario: Help without a mode
 
-- **WHEN** `--container-help` runs with no mode
+- **WHEN** `--hull-help` runs with no mode
 - **THEN** help succeeds without engine calls or state side effects
 
 #### Scenario: Options and other settings do not imply setup
 
-- **WHEN** an unconfigured launch uses shell, build, worktree or YOLO, `PI_CONTAINER_MAINTENANCE=1`, or state, image, endpoint or policy settings
+- **WHEN** an unconfigured launch uses shell, build, worktree or YOLO, `HULL_QUARTZ_MAINTENANCE=1`, or state, image, endpoint or policy settings
 - **THEN** it receives the same setup-required refusal
 - **AND** files in the current directory never admit the launch
 
 #### Scenario: Mirror selected without prepared settings
 
-- **WHEN** an ordinary Pi or shell launch selects `PI_CONTAINER_NETWORK=mirror` without its protected installation or egress settings
+- **WHEN** an ordinary Pi or shell launch selects `HULL_QUARTZ_NETWORK=mirror` without its protected installation or egress settings
 - **THEN** the wrapper exits with setup guidance before engine queries or state creation
 
 ### Requirement: Restricted launches require current local qualification
@@ -137,7 +137,7 @@ Before ordinary offline, mirror or provider execution, the wrapper SHALL validat
 
 #### Scenario: No matching report for a direct manual launch
 - **WHEN** an operator starts a manually prepared restricted installation with no current report outside the managed bootstrap
-- **THEN** ordinary restricted startup fails before application execution and requests `--container-qualify`
+- **THEN** ordinary restricted startup fails before application execution and requests `--hull-qualify`
 - **AND** changing environment variables never suppresses that failure
 
 #### Scenario: Missing prerequisites or unsafe evidence
@@ -154,7 +154,7 @@ Before ordinary offline, mirror or provider execution, the wrapper SHALL validat
 - **THEN** one runs the gate at a time and the other checks for its successful report before running a gate of its own
 
 #### Scenario: Default mode is qualified as provider
-- **WHEN** `PI_CONTAINER_NETWORK` is unset and the provider settings are present
+- **WHEN** `HULL_QUARTZ_NETWORK` is unset and the provider settings are present
 - **THEN** the launcher and every Python helper check or qualify the provider report for the active Pi provider profile
 
 #### Scenario: Matching evidence
@@ -163,7 +163,7 @@ Before ordinary offline, mirror or provider execution, the wrapper SHALL validat
 - **AND** a locally qualified combination without release acceptance is visibly identified as not release-measured
 
 #### Scenario: Explicit qualification operation
-- **WHEN** the operator runs `--container-qualify` without a current report
+- **WHEN** the operator runs `--hull-qualify` without a current report
 - **THEN** only the protected gate fixtures run through normal confinement and resource preparation
 - **AND** no supplied application command or writable fixture can execute through the report-check exception
 
@@ -187,11 +187,11 @@ Restricted startup and qualification SHALL use the same protected platform eligi
 The qualification identity of a restricted installation SHALL include agent capability and no-new-privileges settings, selected memory/CPU/process budgets, enforced agent and proxy budgets determined by delegated engine controllers, each process budget enforcement mechanism (cgroup controller, process rlimit, or none), and session lifetime. Different effective settings SHALL require new qualification evidence before Pi executes.
 
 #### Scenario: Budget changed after qualification
-- **WHEN** an installation was qualified with default budgets and the operator launches through the managed command with `PI_CONTAINER_PIDS_LIMIT=2048`
+- **WHEN** an installation was qualified with default budgets and the operator launches through the managed command with `HULL_QUARTZ_PIDS_LIMIT=2048`
 - **THEN** the managed bootstrap qualifies the effective 2048-process budget and starts Pi only after qualification succeeds
 
 #### Scenario: Direct manual launch with changed budget
-- **WHEN** an operator starts a direct manual restricted launch outside managed bootstrap with `PI_CONTAINER_PIDS_LIMIT=2048`
+- **WHEN** an operator starts a direct manual restricted launch outside managed bootstrap with `HULL_QUARTZ_PIDS_LIMIT=2048`
 - **THEN** the qualification check reports mismatched evidence and Pi does not start
 
 #### Scenario: Matching settings
@@ -266,10 +266,10 @@ When creation is interrupted or fails and no valid ID was published, cleanup SHA
 - **THEN** the wrapper reports that creation is unresolved and that engine inspection is required, without removing any container
 
 ### Requirement: Extra variables forwarded by name
-`PI_CONTAINER_ENV_VARS` SHALL list host variable names, separated by whitespace, to forward into the session by name, never by value. An invalid name SHALL stop the launch before any engine or state operation. Unset or empty variables SHALL NOT be forwarded. Reserved names SHALL be skipped with one notice each.
+`HULL_QUARTZ_ENV_VARS` SHALL list host variable names, separated by whitespace, to forward into the session by name, never by value. An invalid name SHALL stop the launch before any engine or state operation. Unset or empty variables SHALL NOT be forwarded. Reserved names SHALL be skipped with one notice each.
 
 #### Scenario: Listed variable reaches the session
-- **WHEN** `PI_CONTAINER_ENV_VARS="GH_TOKEN"` is set and `GH_TOKEN` has a value
+- **WHEN** `HULL_QUARTZ_ENV_VARS="GH_TOKEN"` is set and `GH_TOKEN` has a value
 - **THEN** the session receives `GH_TOKEN` by name and the value is absent from engine arguments
 
 #### Scenario: Names reserved by mode
@@ -316,7 +316,7 @@ Every read-only engine query (`info`, `version`, `ps`, image and container exist
 
 ### Requirement: First-user setup guidance
 
-README, wrapper help and setup guidance SHALL name `--container-setup` as the first step for new users, `--container-install` as the Windows installation entry, and `--container-advanced-setup` for explicit mode and identity choices. They SHALL explain the managed launcher and the explicit operator alternative. They SHALL state that provider is the default mode, and that offline and mirror sessions cannot reach any model provider.
+README, wrapper help and setup guidance SHALL name `--hull-setup` as the first step for new users, `--hull-install` as the Windows installation entry, and `--hull-advanced-setup` for explicit mode and identity choices. They SHALL explain the managed launcher and the explicit operator alternative. They SHALL state that provider is the default mode, and that offline and mirror sessions cannot reach any model provider.
 
 #### Scenario: User follows first-run guidance
 
@@ -327,7 +327,7 @@ README, wrapper help and setup guidance SHALL name `--container-setup` as the fi
 #### Scenario: Operator chooses a mode explicitly
 
 - **WHEN** an operator reads the guidance
-- **THEN** it explains that `PI_CONTAINER_NETWORK` selects offline, mirror, provider or unrestricted, that builds need `PI_CONTAINER_MAINTENANCE=1`, and that selecting a mode does not prove restricted readiness
+- **THEN** it explains that `HULL_QUARTZ_NETWORK` selects offline, mirror, provider or unrestricted, that builds need `HULL_QUARTZ_MAINTENANCE=1`, and that selecting a mode does not prove restricted readiness
 
 ### Requirement: A released name is created once more
 When create fails without publishing a container ID and the engine then reports the name absent, the wrapper SHALL create the same name once more within its bounded attempts. A second such failure for that name SHALL be reported with that attempt's diagnostics and status. A name the engine cannot confirm absent, because the lookup timed out or failed, SHALL NOT be retried. A name whose ownership lookup fails SHALL count as released only when a second existence lookup reports it absent.

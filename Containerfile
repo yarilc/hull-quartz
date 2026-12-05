@@ -25,10 +25,10 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 LABEL org.opencontainers.image.title="Pi Coding Agent Container"
 LABEL org.opencontainers.image.description="Containerized Pi Coding Agent for Podman rootless"
 LABEL org.opencontainers.image.version="${PI_VERSION}"
-LABEL org.opencontainers.image.source="https://github.com/yarilc/pi-container"
+LABEL org.opencontainers.image.source="https://github.com/yarilc/hull-quartz"
 
 ENV DEBIAN_FRONTEND=noninteractive \
-    HOME=/pi-home
+    HOME=/hull-home
 
 # Common toolset shared with the other wrappers, including the Podman client.
 # Debian packages are fetched only over verified HTTPS, so builds need no outbound
@@ -81,11 +81,11 @@ RUN npm install --global --omit=dev \
         "@fission-ai/openspec@${OPENSPEC_VERSION}" \
     && test "$(pi --version)" = "${PI_VERSION}" \
     && test "$(openspec --version)" = "${OPENSPEC_VERSION}" \
-    && rm -rf /root/.npm /root/.cache /pi-home \
-    && mkdir -m 1777 /pi-home
+    && rm -rf /root/.npm /root/.cache /hull-home \
+    && mkdir -m 1777 /hull-home
 
 # Agent-side relay for restricted sessions; the guard is mounted from the
 # protected installation at launch, never baked into this image.
-COPY network/relay.py network/mux.py network/revisions.py /opt/sandbox-egress/
+COPY network/relay.py network/mux.py network/revisions.py /opt/hull-egress/
 
 ENTRYPOINT ["pi"]

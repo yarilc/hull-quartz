@@ -2,10 +2,10 @@
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in pi-container, please report it
+If you discover a security vulnerability in hull-quartz, please report it
 privately by opening a GitHub Security Advisory at:
 
-[Open a private security advisory](https://github.com/yarilc/pi-container/security/advisories/new)
+[Open a private security advisory](https://github.com/yarilc/hull-quartz/security/advisories/new)
 
 **Do not report security vulnerabilities via public GitHub issues.**
 
@@ -16,7 +16,7 @@ up to ensure the message was received.
 
 This security policy covers:
 
-- The `pi-container.sh` wrapper script
+- The `hull-quartz.sh` wrapper script
 - The `Containerfile` (container image definition)
 - The build and runtime behavior of the containerized Pi agent
 
@@ -94,7 +94,7 @@ session files.
 
 **Mitigations:**
 
-- Set `PI_CONTAINER_READONLY_STATE=1` to mount `~/.pi` and `~/.agents` **read-only**
+- Set `HULL_QUARTZ_READONLY_STATE=1` to mount `~/.pi` and `~/.agents` **read-only**
   when working with untrusted prompts or projects. This prevents the agent
   from writing any files into these directories.
 - Treat the agent as trusted with everything it can read and write. Do not
@@ -129,7 +129,7 @@ has read access and unrestricted egress.
 ### Host Git Config Exposure
 
 The file `~/.gitconfig` is not mounted by default. It is mounted read-only only
-with exact `PI_CONTAINER_GITCONFIG=1`.
+with exact `HULL_QUARTZ_GITCONFIG=1`.
 Git configurations routinely contain:
 
 - Credential helper invocations (`credential.helper`)
@@ -142,11 +142,11 @@ exfiltrate any embedded credentials over the unrestricted default network.
 
 **Mitigations:**
 
-- Leave `PI_CONTAINER_GITCONFIG` unset (the default) unless the session needs
+- Leave `HULL_QUARTZ_GITCONFIG` unset (the default) unless the session needs
   the host Git configuration.
 - Consider creating a minimal gitconfig with only `user.name` and `user.email`
   for use with the container.
-- Keep `PI_CONTAINER_NETWORK=offline` when working with untrusted content.
+- Keep `HULL_QUARTZ_NETWORK=offline` when working with untrusted content.
 
 ### Sensitive Working Directories
 
@@ -159,7 +159,7 @@ home, /home, /root, /etc, /usr, /var, /bin, /sbin, /lib, /lib64, /boot, /opt,
 roots, and on a drive mount the Windows `Users`, profile, `Documents`,
 `OneDrive`, `Windows`, `Program Files` and `ProgramData` folders and anything
 inside the profile's `AppData`, in any letter case, unless exactly
-`PI_CONTAINER_ALLOW_UNSAFE_WORKSPACE=1` is set. Worktree mode applies
+`HULL_QUARTZ_ALLOW_UNSAFE_WORKSPACE=1` is set. Worktree mode applies
 the guard to the immediate parent it exposes. That explicit mode permits
 read/write access to siblings in the whole parent while retaining the
 original workdir. Always use a suitably narrow project directory.
@@ -167,17 +167,17 @@ original workdir. Always use a suitably narrow project directory.
 ### No Tool-Approval Layer
 
 Pi runs its tools without approval prompts, so the container is the only
-boundary around them. `PI_CONTAINER_YOLO` exists for setup and future Pi
+boundary around them. `HULL_QUARTZ_YOLO` exists for setup and future Pi
 releases; enabling it changes nothing and prints a notice. Pi's `--approve`
 option trusts project-local files for a run; it does not approve tools.
-Combine `PI_CONTAINER_NETWORK=offline`, `PI_CONTAINER_READONLY_STATE=1` and narrow
+Combine `HULL_QUARTZ_NETWORK=offline`, `HULL_QUARTZ_READONLY_STATE=1` and narrow
 workspaces for untrusted tasks.
 
 ### Resource Budgets
 
 Every session has validated memory, CPU and process budgets
-(`PI_CONTAINER_MEMORY_LIMIT`, `PI_CONTAINER_CPU_LIMIT`,
-`PI_CONTAINER_PIDS_LIMIT`; defaults 4g, 2 and 512). Each budget is enforced
+(`HULL_QUARTZ_MEMORY_LIMIT`, `HULL_QUARTZ_CPU_LIMIT`,
+`HULL_QUARTZ_PIDS_LIMIT`; defaults 4g, 2 and 512). Each budget is enforced
 only when the rootless engine delegates its cgroup v2 controller, which needs
 the `systemd` cgroup manager; with `cgroupfs`, as on a Podman machine on
 Windows, no controller counts as delegated. Without the `pids` controller, the
@@ -190,17 +190,17 @@ Budgets do not bound workspace or state storage growth.
 
 ### Host Podman Delegation Removed and Session Container Engine
 
-Host Podman socket delegation (`PI_CONTAINER_PODMAN=1`,
-`PI_CONTAINER_PODMAN_SOCKET`) is removed in every mode. Exact
-`PI_CONTAINER_PODMAN=1` stops every launch and build-only operation before
+Host Podman socket delegation (`HULL_QUARTZ_PODMAN=1`,
+`HULL_QUARTZ_PODMAN_SOCKET`) is removed in every mode. Exact
+`HULL_QUARTZ_PODMAN=1` stops every launch and build-only operation before
 engine queries with migration guidance pointing to image toolchains; other
-values and `PI_CONTAINER_PODMAN_SOCKET` are ignored, and no host Podman socket
+values and `HULL_QUARTZ_PODMAN_SOCKET` are ignored, and no host Podman socket
 is ever mounted. Without image toolchains in the library, both `CONTAINER_HOST`
 and `DOCKER_HOST` are unset in every session.
 
 When the enabled toolchain library holds at least one image toolchain, the
 session gets a private, session-owned rootless Podman engine
-(`localhost/pi-container-engine:latest`) reachable only on loopback TCP
+(`localhost/hull-quartz-engine:latest`) reachable only on loopback TCP
 (`CONTAINER_HOST=tcp://127.0.0.1:2375` and `DOCKER_HOST`) inside the session's
 own network namespace. The engine shares the session's network boundary:
 offline blocks external egress, mirror permits approved dependency reads, and

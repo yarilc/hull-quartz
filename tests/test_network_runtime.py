@@ -21,8 +21,8 @@ from guard_terminal_probe import terminal_skip_reason  # noqa: E402
 sys.path.insert(0, str(ROOT / 'setup'))
 import engine  # noqa: E402
 import qualification_records as records  # noqa: E402
-IMAGE = os.environ.get('PI_CONTAINER_IMAGE', 'localhost/pi-container:latest')
-ENGINE_IMAGE = os.environ.get('PI_CONTAINER_ENGINE_IMAGE', 'localhost/pi-container-engine:latest')
+IMAGE = os.environ.get('HULL_QUARTZ_IMAGE', 'localhost/hull-quartz:latest')
+ENGINE_IMAGE = os.environ.get('HULL_QUARTZ_ENGINE_IMAGE', 'localhost/hull-quartz-engine:latest')
 # The guard pair is taken from the class's guard build.
 GUARD_FILES = tuple('network/bin/' + name for name in (records.GUARD, records.GUARD + '.sha256'))
 
@@ -36,7 +36,7 @@ def installation_files():
     their one list; the whole network/ package.
     """
     names = [path for path in records.SHARED_CODE if path not in GUARD_FILES]
-    names += ['pi-container.sh', 'agent/launcher.sh', 'agent/profile.json', 'agent/policies/default.json',
+    names += ['hull-quartz.sh', 'agent/launcher.sh', 'agent/profile.json', 'agent/policies/default.json',
               'setup/common.py', 'setup/toolchains.py', 'setup/mirrors.py', 'setup/engine.py', 'Containerfile',
               '.containerignore', '.version', 'launcher/core.sh', *engine.INPUTS, 'network/resolv.conf']
     names += ['network/' + source.name for source in (ROOT / 'network').glob('*.py')]
@@ -55,7 +55,7 @@ class NetworkRuntimeInstallation(unittest.TestCase):
     """The test installation holds every qualified file; no real engine needed."""
 
     def test_checkout_installation_holds_every_qualified_file(self):
-        with tempfile.TemporaryDirectory(dir=os.environ.get('SANDBOX_TEST_TMPDIR')) as directory:
+        with tempfile.TemporaryDirectory(dir=os.environ.get('HULL_TEST_TMPDIR')) as directory:
             install(Path(directory), installation_files())
             missing = [path for path in records.SHARED_CODE
                        if path not in GUARD_FILES and not (Path(directory) / path).is_file()]
@@ -63,7 +63,7 @@ class NetworkRuntimeInstallation(unittest.TestCase):
         self.assertIn('launcher/macos/guest.py', records.SHARED_CODE)
 
 
-@unittest.skipUnless(os.environ.get('SANDBOX_RUNTIME_TESTS') == '1', 'requires real rootless engine')
+@unittest.skipUnless(os.environ.get('HULL_RUNTIME_TESTS') == '1', 'requires real rootless engine')
 class NetworkRuntime(unittest.TestCase):
     _shared_fixtures = False
     _provider_cache = None
@@ -72,10 +72,10 @@ class NetworkRuntime(unittest.TestCase):
     def setUpClass(cls):
         cls._shared_fixtures = True
         cls._provider_cache = None
-        cls.guard_output = tempfile.TemporaryDirectory(prefix='network-guard-', dir=os.environ.get('SANDBOX_TEST_STATE_ROOT'))
+        cls.guard_output = tempfile.TemporaryDirectory(prefix='network-guard-', dir=os.environ.get('HULL_TEST_STATE_ROOT'))
         cls.addClassCleanup(cls.guard_output.cleanup)
         result = subprocess.run(['bash', str(ROOT / 'network/build-guard.sh'), cls.guard_output.name],
-            env=os.environ | {'PI_CONTAINER_MAINTENANCE': '1'}, capture_output=True, text=True, timeout=60)
+            env=os.environ | {'HULL_QUARTZ_MAINTENANCE': '1'}, capture_output=True, text=True, timeout=60)
         if result.returncode:
             raise RuntimeError(result.stdout + result.stderr)
 
@@ -101,19 +101,19 @@ class NetworkRuntime(unittest.TestCase):
         return result.stdout.strip()
 
     def setUp(self):
-        self.base = Path(tempfile.mkdtemp(prefix='network-runtime-', dir=os.environ.get('SANDBOX_TEST_STATE_ROOT')))
+        self.base = Path(tempfile.mkdtemp(prefix='network-runtime-', dir=os.environ.get('HULL_TEST_STATE_ROOT')))
         self.addCleanup(shutil.rmtree, self.base)
         self.install = Path(self.guard_output.name) / 'installed' if self._shared_fixtures else self.base / 'installed'
         self.install.mkdir(mode=0o700, exist_ok=True)
         install(self.install, installation_files())
-        self.wrapper = self.install / 'pi-container.sh'
+        self.wrapper = self.install / 'hull-quartz.sh'
         self.wrapper.chmod(0o700)
         binary_dir = self.install / 'network/bin'
         binary_dir.mkdir(mode=0o700, exist_ok=True)
-        for name in ('sandbox-egress-guard', 'sandbox-egress-guard.sha256'):
+        for name in ('hull-egress-guard', 'hull-egress-guard.sha256'):
             (binary_dir / name).unlink(missing_ok=True)
             shutil.copyfile(Path(self.guard_output.name) / name, binary_dir / name)
-        (binary_dir / 'sandbox-egress-guard').chmod(0o500)
+        (binary_dir / 'hull-egress-guard').chmod(0o500)
         engine_profile = self.engine_profile()
         if engine_profile:
             shutil.copyfile(engine_profile, self.install / engine.SECCOMP)
@@ -125,19 +125,19 @@ class NetworkRuntime(unittest.TestCase):
         self.env = {'PATH': os.environ['PATH'], 'HOME': str(self.base / 'home'),
                     'CONTAINER_HOST': os.environ['CONTAINER_HOST'], 'TMPDIR': str(self.base),
                     # Ordinary launches require explicit mode since N20.
-                    'PI_CONTAINER_NETWORK': 'offline',
-                    'PI_CONTAINER_STATE_DIR': str(self.base / 'state'),
-                    'PI_CONTAINER_IMAGE': IMAGE,
-                    'PI_CONTAINER_NETWORK_RUNTIME_DIR': str(self.runtime)}
+                    'HULL_QUARTZ_NETWORK': 'offline',
+                    'HULL_QUARTZ_STATE_DIR': str(self.base / 'state'),
+                    'HULL_QUARTZ_IMAGE': IMAGE,
+                    'HULL_QUARTZ_NETWORK_RUNTIME_DIR': str(self.runtime)}
         self._qualified = set()
 
     def ensure_qualification(self, environment):
         values = self.env | environment
         # Prepare real reports on the same protected installation. Never copy or
         # fabricate receipts; both state modes are covered by each actual gate.
-        inputs = {key:value for key,value in values.items() if key.startswith('PI_CONTAINER_')
-                  and key not in ('PI_CONTAINER_STATE_DIR','PI_CONTAINER_NETWORK_RUNTIME_DIR')}
-        for key in ('PI_CONTAINER_NETWORK_POLICY','PI_CONTAINER_CA_BUNDLE'):
+        inputs = {key:value for key,value in values.items() if key.startswith('HULL_QUARTZ_')
+                  and key not in ('HULL_QUARTZ_STATE_DIR','HULL_QUARTZ_NETWORK_RUNTIME_DIR')}
+        for key in ('HULL_QUARTZ_NETWORK_POLICY','HULL_QUARTZ_CA_BUNDLE'):
             path = values.get(key)
             if path and Path(path).is_file():
                 inputs[key + '_sha256'] = hashlib.sha256(Path(path).read_bytes()).hexdigest()
@@ -149,7 +149,7 @@ class NetworkRuntime(unittest.TestCase):
         check = subprocess.run(['python3','-I',str(self.install/'network/qualify.py'),'check'],
             cwd=self.project,env=clean,capture_output=True,text=True,timeout=360)
         if check.returncode:
-            result = subprocess.run([str(self.wrapper),'--container-qualify'],cwd=self.project,
+            result = subprocess.run([str(self.wrapper),'--hull-qualify'],cwd=self.project,
                 env=clean,capture_output=True,text=True,timeout=360)
             self.assert_success(result)
         self._qualified.add(token)
@@ -157,7 +157,7 @@ class NetworkRuntime(unittest.TestCase):
     def shell(self, script, qualify=True, **environment):
         if qualify:
             self.ensure_qualification(environment)
-        return subprocess.run([str(self.wrapper), '--container-shell'], cwd=self.project,
+        return subprocess.run([str(self.wrapper), '--hull-shell'], cwd=self.project,
                               env=self.env | environment, input='set -Eeuo pipefail\n' + script,
                               text=True, capture_output=True, timeout=45)
 
@@ -165,27 +165,27 @@ class NetworkRuntime(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_leftover_delegation_opt_in_and_other_values(self):
-        # Host Podman delegation was removed: exact PI_CONTAINER_PODMAN=1 stops
+        # Host Podman delegation was removed: exact HULL_QUARTZ_PODMAN=1 stops
         # every launch in all modes, and other values or the old socket override are ignored.
         _, provider = self.provider_fixture()
         for mode in ('offline', 'provider', 'unrestricted'):
             # Provider mode checks its own settings first, so the grid supplies them.
             settings = provider if mode == 'provider' else {}
-            for state in ('', self.env['PI_CONTAINER_STATE_DIR']):
+            for state in ('', self.env['HULL_QUARTZ_STATE_DIR']):
                 for shell in (False, True):
                     for yolo in ('0', '1'):
-                        result = subprocess.run([str(self.wrapper), *(['--container-shell'] if shell else ['--version'])],
-                            cwd=self.project, env=self.env | settings | {'PI_CONTAINER_NETWORK': mode,
-                                'PI_CONTAINER_STATE_DIR': state, 'PI_CONTAINER_YOLO': yolo,
-                                'PI_CONTAINER_PODMAN': '1'}, input='', capture_output=True, text=True, timeout=10)
+                        result = subprocess.run([str(self.wrapper), *(['--hull-shell'] if shell else ['--version'])],
+                            cwd=self.project, env=self.env | settings | {'HULL_QUARTZ_NETWORK': mode,
+                                'HULL_QUARTZ_STATE_DIR': state, 'HULL_QUARTZ_YOLO': yolo,
+                                'HULL_QUARTZ_PODMAN': '1'}, input='', capture_output=True, text=True, timeout=10)
                         self.assertEqual(result.returncode, 1)
-                        self.assertIn('PI_CONTAINER_PODMAN=1: host Podman delegation was removed', result.stderr)
+                        self.assertIn('HULL_QUARTZ_PODMAN=1: host Podman delegation was removed', result.stderr)
         for mode in ('offline', 'provider'):
-            for state in ('', self.env['PI_CONTAINER_STATE_DIR']):
-                environment = provider | {'PI_CONTAINER_NETWORK': mode}
+            for state in ('', self.env['HULL_QUARTZ_STATE_DIR']):
+                environment = provider | {'HULL_QUARTZ_NETWORK': mode}
                 result = self.shell('test ! -S /run/podman/podman.sock; test -z "${CONTAINER_HOST+x}${DOCKER_HOST+x}"\n',
-                    **environment, PI_CONTAINER_STATE_DIR=state,
-                    PI_CONTAINER_PODMAN='true', PI_CONTAINER_PODMAN_SOCKET='/absent/disabled.sock')
+                    **environment, HULL_QUARTZ_STATE_DIR=state,
+                    HULL_QUARTZ_PODMAN='true', HULL_QUARTZ_PODMAN_SOCKET='/absent/disabled.sock')
                 self.assert_success(result)
 
     def provider_fixture(self):
@@ -195,14 +195,14 @@ class NetworkRuntime(unittest.TestCase):
             policy_file.write_text(json.dumps(value)); policy_file.chmod(0o600)
             self.policy_file = policy_file
             shutil.copyfile(context/'cert.pem',self.project/'cert.pem')
-            return context, dict(PI_CONTAINER_NETWORK='provider',
-                PI_CONTAINER_NETWORK_POLICY=str(policy_file),PI_CONTAINER_NETWORK_PROFILE='controlled-test',
-                PI_CONTAINER_EGRESS_IMAGE=fixture_id)
+            return context, dict(HULL_QUARTZ_NETWORK='provider',
+                HULL_QUARTZ_NETWORK_POLICY=str(policy_file),HULL_QUARTZ_NETWORK_PROFILE='controlled-test',
+                HULL_QUARTZ_EGRESS_IMAGE=fixture_id)
         context = (Path(self.guard_output.name) if self._shared_fixtures else self.base) / 'fixture'
         context.mkdir(mode=0o700)
         # Build production proxy from the checked-out source and pin the result
         # by immutable image ID for this disposable operator policy invocation.
-        proxy_tag = 'localhost/pi-egress-test-' + uuid.uuid4().hex
+        proxy_tag = 'localhost/hull-quartz-egress-test-' + uuid.uuid4().hex
         cleanup = type(self).addClassCleanup if self._shared_fixtures else self.addCleanup
         cleanup(self.podman, 'rmi', '--force', proxy_tag)
         self.podman('build', '--pull=never', '--tag', proxy_tag, '--file',
@@ -237,10 +237,10 @@ class NetworkRuntime(unittest.TestCase):
         policy_file = self.install / 'test-policy.json'
         policy_file.write_text(json.dumps(value))
         shutil.copyfile(context / 'cert.pem', self.project / 'cert.pem')
-        environment = {'PI_CONTAINER_NETWORK': 'provider',
-                       'PI_CONTAINER_NETWORK_POLICY': str(policy_file),
-                       'PI_CONTAINER_NETWORK_PROFILE': 'controlled-test',
-                       'PI_CONTAINER_EGRESS_IMAGE': fixture_id}
+        environment = {'HULL_QUARTZ_NETWORK': 'provider',
+                       'HULL_QUARTZ_NETWORK_POLICY': str(policy_file),
+                       'HULL_QUARTZ_NETWORK_PROFILE': 'controlled-test',
+                       'HULL_QUARTZ_EGRESS_IMAGE': fixture_id}
         import sys
         sys.path.insert(0, str(ROOT / 'network'))
         from policy import revision
@@ -260,7 +260,7 @@ class NetworkRuntime(unittest.TestCase):
                                ('controlled-openrouter-api', 'openrouter.ai'),
                                ('controlled-opencode-zen', 'opencode.ai')):
             result = self.shell('python3 binding.py ' + hosts + '\n', **(environment | {
-                'PI_CONTAINER_NETWORK_PROFILE': profile}))
+                'HULL_QUARTZ_NETWORK_PROFILE': profile}))
             self.assert_success(result)
             self.assertIn('tls-destination-binding-ok', result.stdout)
         # Optional Pi hosts and other providers, Gemini included, are policy
@@ -275,7 +275,7 @@ for host in ('pi.dev', 'registry.npmjs.org', 'api.openai.com', 'generativelangua
     connection.close()
 print('optional-hosts-denied')
 PY
-""", **(environment | {'PI_CONTAINER_NETWORK_PROFILE': 'controlled-openrouter-api'}))
+""", **(environment | {'HULL_QUARTZ_NETWORK_PROFILE': 'controlled-openrouter-api'}))
         self.assert_success(result)
         self.assertIn('optional-hosts-denied', result.stdout)
         self.assertIn('policy-denied', result.stderr)
@@ -301,8 +301,8 @@ sys.exit(37)
         tag = 'localhost/pi-invocation-test-' + uuid.uuid4().hex
         self.addCleanup(self.podman, 'rmi', '--force', tag)
         self.podman('build', '--pull=never', '--tag', tag, str(context))
-        for state in ('', self.env['PI_CONTAINER_STATE_DIR']):
-            environment = self.env | {'PI_CONTAINER_STATE_DIR': state, 'PI_CONTAINER_IMAGE': tag}
+        for state in ('', self.env['HULL_QUARTZ_STATE_DIR']):
+            environment = self.env | {'HULL_QUARTZ_STATE_DIR': state, 'HULL_QUARTZ_IMAGE': tag}
             self.ensure_qualification(environment)
             arguments = ['-p', 'space value', '', '--help']
             try:
@@ -350,8 +350,8 @@ sys.exit(37)
         keys = {'ANTHROPIC_API_KEY': 'synthetic-a', 'OPENAI_API_KEY': 'synthetic-o', 'OPENROUTER_API_KEY': 'synthetic-r',
                 'OPENCODE_API_KEY': 'synthetic-z', 'GEMINI_API_KEY': 'synthetic-g', 'GOOGLE_API_KEY': 'synthetic-old',
                 'HTTPS_PROXY': 'http://host-proxy.invalid:3128', 'PI_OFFLINE': '0'}
-        protected = 'test "$PI_OFFLINE" = 1; test "$PI_SKIP_VERSION_CHECK" = 1; test "$PI_TELEMETRY" = 0; test "$PI_CONTAINER_CONFIG_DIR" = /pi-home/.pi'
-        for state in ('', self.env['PI_CONTAINER_STATE_DIR']):
+        protected = 'test "$PI_OFFLINE" = 1; test "$PI_SKIP_VERSION_CHECK" = 1; test "$PI_TELEMETRY" = 0; test "$HULL_QUARTZ_CONFIG_DIR" = /hull-home/.pi'
+        for state in ('', self.env['HULL_QUARTZ_STATE_DIR']):
             for profile, credential in (('controlled-test', None), ('anthropic-api', 'ANTHROPIC_API_KEY'),
                                         ('openai-api', 'OPENAI_API_KEY'), ('openrouter-api', 'OPENROUTER_API_KEY'),
                                         ('opencode-zen', 'OPENCODE_API_KEY')):
@@ -360,9 +360,9 @@ sys.exit(37)
                               for name, value in keys.items() if name not in ('HTTPS_PROXY', 'PI_OFFLINE')]
                     checks.append('test "$HTTPS_PROXY" = http://127.0.0.1:18080')
                     result = self.shell('\n'.join(checks) + '\n' + protected + '\n', **(environment | keys | {
-                        'PI_CONTAINER_STATE_DIR': state, 'PI_CONTAINER_NETWORK_PROFILE': profile}))
+                        'HULL_QUARTZ_STATE_DIR': state, 'HULL_QUARTZ_NETWORK_PROFILE': profile}))
                     self.assert_success(result)
-            values = self.env | environment | {'PI_CONTAINER_STATE_DIR': state}
+            values = self.env | environment | {'HULL_QUARTZ_STATE_DIR': state}
             result = subprocess.run([str(self.wrapper), '--version'], cwd=self.project, env=values, input='',
                                     text=True, capture_output=True, timeout=60)
             self.assert_success(result)
@@ -378,7 +378,7 @@ sys.exit(37)
             'apiKey': 'synthetic-not-a-real-key',
             'compat': {'supportsDeveloperRole': False, 'supportsReasoningEffort': False},
             'models': [{'id': 'fixture-model'}]}}})
-        for state in ('', self.env['PI_CONTAINER_STATE_DIR']):
+        for state in ('', self.env['HULL_QUARTZ_STATE_DIR']):
             with self.subTest(state=state):
                 sentinel = self.project / 'pi-tool-sentinel'
                 sentinel.unlink(missing_ok=True)
@@ -386,8 +386,8 @@ sys.exit(37)
                           "pi -p --provider fixture --model fixture-model fixture-tool-operation </dev/null\n"
                           "rm -f \"$HOME/.pi/agent/models.json\"\n"
                           "test \"$(cat pi-tool-sentinel)\" = actual-pi-tool-ok\n")
-                result = self.shell(script, **environment, PI_CONTAINER_STATE_DIR=state,
-                    PI_CONTAINER_TRUST_HOST_CA='1', PI_CONTAINER_CA_BUNDLE=str(context / 'cert.pem'))
+                result = self.shell(script, **environment, HULL_QUARTZ_STATE_DIR=state,
+                    HULL_QUARTZ_TRUST_HOST_CA='1', HULL_QUARTZ_CA_BUNDLE=str(context / 'cert.pem'))
                 self.assert_success(result)
                 self.assertIn('fixture-tool-complete', result.stdout + result.stderr)
                 self.assertEqual(sentinel.read_text(), 'actual-pi-tool-ok')
@@ -397,9 +397,9 @@ sys.exit(37)
         reason = terminal_skip_reason(IMAGE)
         if reason:
             self.skipTest(reason)
-        for state in ('', self.env['PI_CONTAINER_STATE_DIR']):
+        for state in ('', self.env['HULL_QUARTZ_STATE_DIR']):
             with self.subTest(state=state):
-                environment = self.env | {'PI_CONTAINER_STATE_DIR': state}
+                environment = self.env | {'HULL_QUARTZ_STATE_DIR': state}
                 self.ensure_qualification(environment)
                 master, slave = pty.openpty()
                 proc = subprocess.Popen([str(self.wrapper)], cwd=self.project, env=environment | {'TERM': 'xterm-256color'},

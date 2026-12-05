@@ -1,18 +1,18 @@
 # Interactive sandbox setup
 
 The durable contract is [container-setup](../openspec/specs/container-setup/spec.md).
-It is copied unchanged from `sandbox-container` at tag `sandbox-ref-59`
+It is copied unchanged from `hull-core` at tag `hull-ref-1`
 (`setup/`); Pi values come from `agent/profile.json`. The archived change
 `openspec/changes/archive/<date>-add-container-setup/` retains the design, tasks
 and delta specifications.
 
 Setup is the mandatory first step for new users. Run
-`bash ./pi-container.sh --container-setup` from a reviewed checkout,
+`bash ./hull-quartz.sh --hull-setup` from a reviewed checkout,
 as the non-root Linux/WSL user who will use the sandbox. Podman and its rootless
 dependencies must already be installed. Host Python 3, Bash and GNU coreutils
 are also required. Setup needs terminal stdin/stdout; redirected answers and
 combinations with launch flags or Pi arguments are rejected. Help is always
-available through `--container-help` without loading preferences or using Podman.
+available through `--hull-help` without loading preferences or using Podman.
 
 ## Choices and preparation
 
@@ -24,14 +24,14 @@ method: setup stops with `Invalid network/authentication choice.` when the
 saved installation or desktop preferences name `gemini`, and changes nothing.
 Remove those preferences and set up again. Setup asks for resource budgets and CA trust and
 reuses the host CA selection when the desktop entry already collected it.
-Use `--container-advanced-setup` to choose another network mode, API method,
+Use `--hull-advanced-setup` to choose another network mode, API method,
 state path, installation path, worktree scope or launch endpoint. The four
 methods select `anthropic-api`, `openai-api`, `openrouter-api` or
 `opencode-zen` in the protected policy. Setup does not ask for API keys.
 
 Pi 1.5.2 has no tool-approval layer: its tools run without prompts and the
 container is the only boundary. The permission-bypass question is kept so the
-managed launcher can save `PI_CONTAINER_YOLO=0` or `1` as for the other
+managed launcher can save `HULL_QUARTZ_YOLO=0` or `1` as for the other
 wrappers. `0` is silent; `1` prints a notice that the setting has no
 effect.
 
@@ -42,7 +42,7 @@ the Pi UI to save the decision in `~/.pi/agent/trust.json`.
 Accept defaults with Enter; invalid choices are requested again. Existing saved
 choices are offered for review in advanced setup, including offline and mirror modes.
 The managed launcher applies the saved network choice. A direct
-invocation with `PI_CONTAINER_NETWORK` unset or empty selects `provider`;
+invocation with `HULL_QUARTZ_NETWORK` unset or empty selects `provider`;
 without a protected installation or the saved provider settings it stops with
 setup guidance before engine queries or state creation. Setup is never started
 automatically. An explicit empty network override on a managed invocation also
@@ -82,9 +82,9 @@ After the worktree question, setup asks for the agent budgets and lifetime:
 disables` (default `0`). Invalid answers are explained and asked again; `0`,
 `-1`, `max` and unitless memory are rejected, so a budget cannot be disabled.
 The setup plan lists the values. They are saved in schema 3 preferences and
-supplied by the managed launcher as `PI_CONTAINER_MEMORY_LIMIT`,
-`PI_CONTAINER_CPU_LIMIT`, `PI_CONTAINER_PIDS_LIMIT` and
-`PI_CONTAINER_RUN_TIMEOUT` unless those are exported. Smoke and
+supplied by the managed launcher as `HULL_QUARTZ_MEMORY_LIMIT`,
+`HULL_QUARTZ_CPU_LIMIT`, `HULL_QUARTZ_PIDS_LIMIT` and
+`HULL_QUARTZ_RUN_TIMEOUT` unless those are exported. Smoke and
 qualification use the saved values. To change a budget, rerun setup; a
 managed restricted launch qualifies effective overrides as needed. A direct
 restricted launch needs matching evidence from explicit qualification. Preferences saved by an
@@ -98,17 +98,17 @@ Setup smoke, qualification and optional login run in a private temporary
 workspace, never in the directory from which setup was started. Ordinary
 launches refuse sensitive workspace roots such as `/`, your home, system
 directories and WSL drive roots unless exact
-`PI_CONTAINER_ALLOW_UNSAFE_WORKSPACE=1` is set.
+`HULL_QUARTZ_ALLOW_UNSAFE_WORKSPACE=1` is set.
 
 Operators can still invoke a manually prepared wrapper with explicit `offline`,
 `provider` or `unrestricted` mode. All existing prerequisites, protected paths,
 qualification and authority checks apply. Image maintenance additionally
-requires exact `PI_CONTAINER_MAINTENANCE=1`; that consent alone does not select
+requires exact `HULL_QUARTZ_MAINTENANCE=1`; that consent alone does not select
 a mode. Help and standalone setup/qualification retain their own dispatch checks.
-Standalone `--container-qualify` qualifies the same default mode when no mode
+Standalone `--hull-qualify` qualifies the same default mode when no mode
 is set and can run only fixed controls, never a supplied application command.
 
-An unset or empty `PI_CONTAINER_NETWORK` selects `provider`, Pi's default.
+An unset or empty `HULL_QUARTZ_NETWORK` selects `provider`, Pi's default.
 Without a protected installation or the saved provider settings, the launch
 stops with setup guidance; managed launchers supply the saved mode and
 settings. Install the updated protected wrapper through setup, or update and
@@ -193,28 +193,28 @@ its smoke agent starts. An ignored delegated limit or an incompatible image
 makes setup incomplete and preserves the previous working release. Setup never
 adds privileges, changes host security policy or removes limits to proceed.
 
-Before activation, setup runs `--container-qualify` against its protected
+Before activation, setup runs `--hull-qualify` against its protected
 candidate using fixed disposable IP/IPC/TLS controls and no real credentials.
 Only a complete passing result is published atomically under the release's
 private `qualification/` directory. A failed or interrupted candidate keeps the
 previous release selected. Authentication remains a separate status.
 
 Existing managed restricted installations must rerun setup and approve the
-prepared image refresh for `sandbox-ref-59`. The current guard revision
+prepared image refresh for `hull-ref-1`. The current guard revision
 `abi3-seccomp-mux-v2` and mux protocol 2 require matching relay and proxy code.
-Manually prepared installations can invoke `--container-qualify` after
+Manually prepared installations can invoke `--hull-qualify` after
 refreshing those components, with their explicit environment
 configuration; this command never starts an ordinary Pi session or grants
 maintenance. Help and unrestricted launches do not require a report.
 
-Use `--container-toolchain add <recipe.json>` with operator-provided files.
+Use `--hull-toolchain add <recipe.json>` with operator-provided files.
 Sessions mount the library read-only at `/toolchains`. Desktop setup can restore
 missing toolchains from saved recipes under `shared/toolchains` in the verified
 host sandbox root. See the [toolchain guide](toolchains.md).
-`--container-toolchain add` pulls
+`--hull-toolchain add` pulls
 digest-pinned images and downloads SHA-256-pinned HTTPS archives without
 maintenance consent, because it runs no code while fetching; it never builds an
-image, and image builds keep requiring `PI_CONTAINER_MAINTENANCE=1`. After it
+image, and image builds keep requiring `HULL_QUARTZ_MAINTENANCE=1`. After it
 selects a new release, setup reruns the check of each installed toolchain
 verified on another base image, with the new runtime image, and prints
 `Re-verifying toolchains checked on another base image`; a failed check is
@@ -267,13 +267,13 @@ Consent grants exact maintenance authorization only to these preparation
 commands. It is not saved or enabled for subsequent ordinary launches.
 
 When no suitable runtime image exists, or refresh is approved, setup runs the
-installed release's `pi-container.sh --container-build` alone with the
+installed release's `hull-quartz.sh --hull-build` alone with the
 candidate tag and the scoped maintenance authorization, as for every wrapper.
 That build-only operation uses the same `PI_VERSION` (passed by the agent part
 from the installed `.version`) and `build-inputs-hash` label as an ordinary
 launch, starts no session, and exits; setup then inspects the candidate's
 immutable identity. A reused
-`localhost/pi-container:latest` keeps its labels: if they are stale for the
+`localhost/hull-quartz:latest` keeps its labels: if they are stale for the
 installed inputs, the smoke check stops with the stale-image message, and a
 rerun with refresh rebuilds through the wrapper. `.version` is installed with
 the release because the profile lists it in `install.files`.
@@ -290,11 +290,11 @@ rerun. Unrestricted mode skips the guard and proxy preparation. Offline skips
 the proxy and authentication.
 
 Every mode also gets the session container engine image
-(`localhost/pi-container-engine:latest`), which sessions run when the toolchain
+(`localhost/hull-quartz-engine:latest`), which sessions run when the toolchain
 library holds image toolchains. Setup builds it from
 `launcher/engine/Containerfile` on a digest-pinned `quay.io/podman/stable`
 `-immutable` tag, with no network access in the build, and tags it
-`localhost/pi-container-engine:setup-<release>`. It reuses the previous engine
+`localhost/hull-quartz-engine:setup-<release>`. It reuses the previous engine
 image when the engine inputs (the Containerfile, its configuration and
 entrypoint) are unchanged and no refresh was requested. On every run, setup
 also derives the engine's seccomp profile from the engine host's default
@@ -307,10 +307,10 @@ gives a new profile and a new qualification identity.
 
 ### Dependency mirror profiles
 
-Use the managed host command `pi-container --container-mirror` with
+Use the managed host command `hull-quartz --hull-mirror` with
 `list`, `add <profile.json>`, `remove <name>` or `verify [<name>]`.
 Verification probes each upstream over verified HTTPS. The protected shared
-library is `${XDG_DATA_HOME:-$HOME/.local/share}/sandbox-mirrors` on native
+library is `${XDG_DATA_HOME:-$HOME/.local/share}/hull-mirrors` on native
 Linux, or `shared/mirrors` under the verified desktop host sandbox root.
 Use explicit profile files from operator-controlled locations, including the
 [standalone toolchain kits](toolchains.md).
@@ -335,16 +335,16 @@ validated profile in the protected host-backed library. For example, from a
 project outside the Pi checkout:
 
 ```powershell
-pi-container.ps1 --container-mirror add 'C:\sandbox-profiles\project-deps.json'
-pi-container.ps1 --container-mirror list
+hull-quartz.ps1 --hull-mirror add 'C:\sandbox-profiles\project-deps.json'
+hull-quartz.ps1 --hull-mirror list
 ```
 
 In mirror and provider sessions, installed defaults are active. Add other
-installed profiles by name using `.sandbox-mirrors.json` with a single
+installed profiles by name using `.hull-mirrors.json` with a single
 `profiles` array, or through an eligible default toolchain's `registries`
 array in its schema 2 recipe. The launcher snapshots the selections before
 start and prints active profile names and revisions. It warns about
-uninstalled names in `.sandbox-mirrors.json` and silently omits uninstalled
+uninstalled names in `.hull-mirrors.json` and silently omits uninstalled
 names that only a toolchain's `registries` declare. Reinstall an existing toolchain using its explicit recipe path to update its
 declared registries and notes.
 
@@ -352,7 +352,7 @@ The launcher sets `MAVEN_ARGS` (for example with `maven-central`),
 `PIP_INDEX_URL` (`pypi`), `npm_config_registry` (`npm`) and `GOPROXY` with
 `GOSUMDB=sum.golang.org` when their ecosystems have active routes. With an
 active Cargo route (`crates-io`), use
-`cargo --config /opt/sandbox-egress/client/cargo.toml`.
+`cargo --config /opt/hull-egress/client/cargo.toml`.
 
 Go profiles are operator-provided because approved `module_prefixes` are an operator
 trust decision. Public `https://proxy.golang.org/` does not serve
@@ -410,10 +410,10 @@ to the local route so relative artifact links resolve through the mirror.
 
 Default paths:
 
-- Installation: `$HOME/.local/lib/pi-container` on native Linux storage.
-- Command: `$HOME/.local/bin/pi-container`.
-- Egress state: `$HOME/.local/state/pi-egress`.
-- Optional fresh isolated home: `$HOME/.local/share/pi-container/home`.
+- Installation: `$HOME/.local/lib/hull-quartz` on native Linux storage.
+- Command: `$HOME/.local/bin/hull-quartz`.
+- Egress state: `$HOME/.local/state/hull-quartz-egress`.
+- Optional fresh isolated home: `$HOME/.local/share/hull-quartz/home`.
 
 Source may be on a Windows mount; installation, private state and executable
 guard output need permission-enforcing native storage with protected ancestors.
@@ -453,9 +453,9 @@ Use the absolute completion command, or add its directory to PATH yourself:
 
 ```bash
 cd /path/to/my-project
-"$HOME/.local/bin/pi-container"
-"$HOME/.local/bin/pi-container" --container-shell
-"$HOME/.local/bin/pi-container" --container-setup
+"$HOME/.local/bin/hull-quartz"
+"$HOME/.local/bin/hull-quartz" --hull-shell
+"$HOME/.local/bin/hull-quartz" --hull-setup
 ```
 
 Setup does not edit shell startup files. If the command directory is absent from
@@ -467,7 +467,7 @@ non-secret JSON and execs the installed wrapper; preferences are never sourced
 as shell code. It preserves current directory, stdin, arguments, terminal and
 exit/signal handling. Settings provide defaults only for variables absent from
 the environment. Explicit values, including empty values, take precedence and
-must pass normal validation. A nonempty `PI_CONTAINER_CONFIG_DIR` conflicts with an
+must pass normal validation. A nonempty `HULL_QUARTZ_CONFIG_DIR` conflicts with an
 isolated home; unset it deliberately rather than expecting setup to discard it.
 
 The installation and command remain outside writable mounts on every managed
@@ -486,7 +486,7 @@ Existing dispatchers from before this path-check protocol are upgraded
 atomically by setup. Such a dispatcher can still request help/setup, but normal
 launch against the new helper fails closed until the upgrade. Run setup from the
 updated checkout to install both matching components; no image refresh is needed.
-Direct `pi-container.sh` retains its existing environment-based behavior and
+Direct `hull-quartz.sh` retains its existing environment-based behavior and
 does not load a global configuration. Managed help bypasses preferences and
 Python, including when preferences are corrupt. Setup rerun uses saved choices;
 to repair invalid JSON, first review/restore the affected file or use a reviewed
@@ -496,7 +496,7 @@ Rerunning from the installed command reconfigures that installed source version.
 To install updated source, run setup from the reviewed updated checkout and
 select the same installation root. Runtime images use distinct candidate tags;
 proxy references are immutable IDs. An explicitly authorized ordinary
-`--container-build` still operates on the selected named runtime image and is
+`--hull-build` still operates on the selected named runtime image and is
 separate from setup's release transaction.
 
 The previous release is retained. For rollback, stop setup updates, take the
@@ -529,19 +529,19 @@ recreate a retired command or adapt an older launch helper's interface.
 
 Use the [Apple Silicon guide](macos.md) or the [Windows guide](windows.md)
 for host prerequisites and machine controls. On Windows,
-`.\pi-container.ps1 --container-install` installs the managed command and
+`.\hull-quartz.ps1 --hull-install` installs the managed command and
 runs setup from the installed copy. Both desktop entries use the dedicated
-`sandboxes` Podman Machine by default, collect host CA import before guest
+`hull` Podman Machine by default, collect host CA import before guest
 setup, and hold a machine session lock through qualification and execution.
 Stop another running Podman Machine before using the dedicated machine.
 
 The active installation remains on native guest storage. The verified host
-sandbox root holds `pi-container/config`, `pi-container/state`,
-`pi-container/preferences.json`, `shared/.agents`, mirror profiles and saved
+sandbox root holds `hull-quartz/config`, `hull-quartz/state`,
+`hull-quartz/preferences.json`, `shared/.agents`, mirror profiles and saved
 toolchain recipes. A recreated machine can seed setup from the portable
 preferences and restore missing toolchains. Credentials are supplied by the
 operator and stay separate from the portable preferences. On Windows,
-`PI_NPM_CACHE_SIZE` must be listed in `PI_CONTAINER_ENV_VARS` to forward it.
+`HULL_QUARTZ_NPM_CACHE_SIZE` must be listed in `HULL_QUARTZ_ENV_VARS` to forward it.
 
 On an SELinux engine, qualification reads the selected CA bundle through a
 private labeled, read-only copy and records the digest of the bytes the probe
@@ -553,8 +553,8 @@ bundle is preserved.
 
 Setup smoke-checks the actual installed wrapper with the selected state, network
 and CA settings, without credentials in its environment or a model request. It
-checks the Pi executable and that `PI_CONTAINER_CONFIG_DIR` names a writable
-configuration directory (`/pi-home/.pi`) in the session; restricted smoke also exercises enforced Unix
+checks the Pi executable and that `HULL_QUARTZ_CONFIG_DIR` names a writable
+configuration directory (`/hull-home/.pi`) in the session; restricted smoke also exercises enforced Unix
 socket denial, direct egress denial, own-loopback/pair compatibility and, for
 mirror and provider modes, the confined egress deny path. ABI query success alone is not
 accepted. Failure prevents activation and returns nonzero.
@@ -579,8 +579,8 @@ hosts, not credential sources. Subscription, browser-callback and OAuth logins
 
 In unrestricted mode, setup prints the shared hint that environment-key
 forwarding is the provider mechanism; unrestricted launches forward a key
-only when `PI_CONTAINER_ENV_VARS` lists it, for example
-`PI_CONTAINER_ENV_VARS=ANTHROPIC_API_KEY`.
+only when `HULL_QUARTZ_ENV_VARS` lists it, for example
+`HULL_QUARTZ_ENV_VARS=ANTHROPIC_API_KEY`.
 
 The wrapper reclassifies Podman 4.3's successful `Should restart: false` message
 as informational (`INFO[...]` or `level=info`), preserving its timestamp and

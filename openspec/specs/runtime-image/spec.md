@@ -26,7 +26,7 @@ The recipe SHALL install the exact Pi version recorded in `.version` and an exac
 
 #### Scenario: Build uses recorded versions
 
-- **WHEN** the image is built with `--container-build`
+- **WHEN** the image is built with `--hull-build`
 - **THEN** `pi --version` and `openspec --version` report exactly the recorded versions
 - **AND** `bun` is not installed
 
@@ -40,7 +40,7 @@ The recipe SHALL install the exact Pi version recorded in `.version` and an exac
 Documentation SHALL describe the update procedure:
 
 - record the new Pi version in `.version`, or the new OpenSpec version or base digest in the recipe;
-- rebuild explicitly with `--container-build`;
+- rebuild explicitly with `--hull-build`;
 - rerun the credential-free and real-engine checks;
 - record the tested versions with the date in the validation record.
 
@@ -51,7 +51,7 @@ Documentation SHALL describe the update procedure:
 
 ### Requirement: Default-deny build context
 
-The effective Podman build context MUST allow only the root `Containerfile`, `.containerignore` and `.version`, plus `network/relay.py`, `network/mux.py` and `network/revisions.py`, which the image copies to `/opt/sandbox-egress/`. The image SHALL NOT contain the guard. Unknown files, nested lookalikes, repository metadata, local state and credentials MUST be excluded.
+The effective Podman build context MUST allow only the root `Containerfile`, `.containerignore` and `.version`, plus `network/relay.py`, `network/mux.py` and `network/revisions.py`, which the image copies to `/opt/hull-egress/`. The image SHALL NOT contain the guard. Unknown files, nested lookalikes, repository metadata, local state and credentials MUST be excluded.
 
 #### Scenario: Probe context contents
 
@@ -60,7 +60,7 @@ The effective Podman build context MUST allow only the root `Containerfile`, `.c
 
 #### Scenario: Runtime relay imports its tagged revision
 
-- **WHEN** the built runtime image loads the relay modules under `/opt/sandbox-egress/`
+- **WHEN** the built runtime image loads the relay modules under `/opt/hull-egress/`
 - **THEN** the mux resolves its local revision import from the image
 
 ### Requirement: Pinned CLI matches the tested policy version
@@ -86,7 +86,7 @@ Offline, mirror and provider launches SHALL resolve the selected runtime image t
 
 ### Requirement: Proxy image acquisition requires maintenance and a digest
 
-Mirror and provider modes SHALL use the immutable egress proxy image named by `PI_CONTAINER_EGRESS_IMAGE`. An absent proxy image SHALL be pulled only with exact `PI_CONTAINER_MAINTENANCE=1` and only when the reference is pinned by digest. Otherwise startup SHALL fail with maintenance guidance before agent execution.
+Mirror and provider modes SHALL use the immutable egress proxy image named by `HULL_QUARTZ_EGRESS_IMAGE`. An absent proxy image SHALL be pulled only with exact `HULL_QUARTZ_MAINTENANCE=1` and only when the reference is pinned by digest. Otherwise startup SHALL fail with maintenance guidance before agent execution.
 
 #### Scenario: Proxy image absent without authorization
 
@@ -117,11 +117,11 @@ Before Debian `ca-certificates` is installed, the recipe SHALL verify HTTPS pack
 - **AND** the Debian `ca-certificates` package is installed
 
 #### Scenario: Host CA trust disabled
-- **WHEN** setup or `--container-build` builds the runtime image with host CA trust disabled
+- **WHEN** setup or `--hull-build` builds the runtime image with host CA trust disabled
 - **THEN** the build receives no host CA bundle and verifies only against the base image's roots
 
 #### Scenario: TLS-intercepting network with host CA trust
-- **WHEN** setup or `--container-build` builds the runtime image with host CA trust enabled and a CA bundle that includes the network's interception CA
+- **WHEN** setup or `--hull-build` builds the runtime image with host CA trust enabled and a CA bundle that includes the network's interception CA
 - **THEN** the build receives that bundle only as a build secret, the HTTPS package fetches verify against it, and the build completes
 
 #### Scenario: Host CA bundle is not persisted
@@ -141,9 +141,9 @@ The runtime image SHALL either declare no `WORKDIR` or declare one that an earli
 
 ### Requirement: Separate runtime and session engine images
 
-Pi's runtime image (`localhost/pi-container:latest`, built from `Containerfile`) and its session container engine image (`localhost/pi-container-engine:latest`, built from `launcher/engine/Containerfile` by guided setup) SHALL remain separate images with distinct inputs and lifecycles. Runtime builds (`--container-build`) SHALL remain independent of the session engine image.
+Pi's runtime image (`localhost/hull-quartz:latest`, built from `Containerfile`) and its session container engine image (`localhost/hull-quartz-engine:latest`, built from `launcher/engine/Containerfile` by guided setup) SHALL remain separate images with distinct inputs and lifecycles. Runtime builds (`--hull-build`) SHALL remain independent of the session engine image.
 
 #### Scenario: Derived engine image name
 
-- **WHEN** guided setup prepares the session container engine for Pi's profile (`images.agent = localhost/pi-container`)
-- **THEN** setup builds and records `localhost/pi-container-engine:latest` without modifying `localhost/pi-container:latest`
+- **WHEN** guided setup prepares the session container engine for Pi's profile (`images.agent = localhost/hull-quartz`)
+- **THEN** setup builds and records `localhost/hull-quartz-engine:latest` without modifying `localhost/hull-quartz:latest`

@@ -8,7 +8,7 @@ Define which host directories may be exposed read/write as the Pi session worksp
 
 ### Requirement: Sensitive workspace roots are refused
 
-The wrapper SHALL refuse to mount a sensitive directory as the writable workspace. It SHALL compare the physical mount source, after `--container-git-worktree` parent selection, against `/`, the caller's physical home, fixed system directories, single-letter WSL drive roots under `/mnt` and, case-insensitively, the Windows system and profile folders on those drives. Refusal SHALL precede engine queries, state creation and image operations. Descendants of refused directories SHALL remain allowed, except folders inside a Windows profile's `AppData`.
+The wrapper SHALL refuse to mount a sensitive directory as the writable workspace. It SHALL compare the physical mount source, after `--hull-git-worktree` parent selection, against `/`, the caller's physical home, fixed system directories, single-letter WSL drive roots under `/mnt` and, case-insensitively, the Windows system and profile folders on those drives. Refusal SHALL precede engine queries, state creation and image operations. Descendants of refused directories SHALL remain allowed, except folders inside a Windows profile's `AppData`.
 
 #### Scenario: Refused system directories
 
@@ -23,7 +23,7 @@ The wrapper SHALL refuse to mount a sensitive directory as the writable workspac
 
 #### Scenario: Worktree parent is sensitive
 
-- **WHEN** the caller launches with `--container-git-worktree` from a directory whose immediate parent is their physical home
+- **WHEN** the caller launches with `--hull-git-worktree` from a directory whose immediate parent is their physical home
 - **THEN** the wrapper refuses the parent mount
 
 #### Scenario: Symlinked path resolves to a sensitive root
@@ -54,7 +54,7 @@ The wrapper SHALL refuse to mount a sensitive directory as the writable workspac
 #### Scenario: Project below a Windows profile
 
 - **WHEN** the caller launches from `/mnt/c/Users/me/projects/app` or `/mnt/c/Users/me/Documents/GitHub/app`
-- **THEN** the workspace mount proceeds, while `--container-git-worktree` from `/mnt/c/Users/me/app` is refused because the parent is the profile
+- **THEN** the workspace mount proceeds, while `--hull-git-worktree` from `/mnt/c/Users/me/app` is refused because the parent is the profile
 
 #### Scenario: Folders where Windows runs user code
 
@@ -63,11 +63,11 @@ The wrapper SHALL refuse to mount a sensitive directory as the writable workspac
 
 ### Requirement: Explicit unsafe workspace override
 
-`PI_CONTAINER_ALLOW_UNSAFE_WORKSPACE=1` SHALL be the only value that permits a refused workspace. When it is used, the wrapper SHALL print a stderr warning naming the exposed path before continuing. Any other value SHALL leave the refusal in force. The override SHALL NOT relax any other mount, state or engine check.
+`HULL_QUARTZ_ALLOW_UNSAFE_WORKSPACE=1` SHALL be the only value that permits a refused workspace. When it is used, the wrapper SHALL print a stderr warning naming the exposed path before continuing. Any other value SHALL leave the refusal in force. The override SHALL NOT relax any other mount, state or engine check.
 
 #### Scenario: Exact override
 
-- **WHEN** the caller sets `PI_CONTAINER_ALLOW_UNSAFE_WORKSPACE=1` and launches from a refused directory
+- **WHEN** the caller sets `HULL_QUARTZ_ALLOW_UNSAFE_WORKSPACE=1` and launches from a refused directory
 - **THEN** the wrapper warns that the sensitive directory is explicitly exposed read/write and continues startup
 
 #### Scenario: Non-exact override

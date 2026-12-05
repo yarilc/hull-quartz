@@ -8,12 +8,12 @@ Let the operator select offline, read-only dependency mirror, provider-restricte
 
 ### Requirement: Operator-selected runtime modes
 
-The wrapper SHALL accept `PI_CONTAINER_NETWORK=offline|mirror|provider|unrestricted` from explicit operator configuration or the validated managed launcher. An unset or empty mode SHALL select `provider`, and SHALL stop with setup guidance before engine calls, state creation or image operations when the provider settings are missing. Mirror mode SHALL require explicit selection or validated managed preferences. Other values SHALL fail before image operations. Only explicit `unrestricted` SHALL remove the runtime destination boundary. Agent-writable configuration SHALL NOT select or broaden the outer policy.
+The wrapper SHALL accept `HULL_QUARTZ_NETWORK=offline|mirror|provider|unrestricted` from explicit operator configuration or the validated managed launcher. An unset or empty mode SHALL select `provider`, and SHALL stop with setup guidance before engine calls, state creation or image operations when the provider settings are missing. Mirror mode SHALL require explicit selection or validated managed preferences. Other values SHALL fail before image operations. Only explicit `unrestricted` SHALL remove the runtime destination boundary. Agent-writable configuration SHALL NOT select or broaden the outer policy.
 
 #### Scenario: Missing and invalid selection
 
 - **WHEN** an ordinary invocation leaves the mode unset or empty without provider settings
-- **THEN** it exits nonzero with setup-required guidance naming `--container-setup` and `PI_CONTAINER_NETWORK`, before any engine call or state creation
+- **THEN** it exits nonzero with setup-required guidance naming `--hull-setup` and `HULL_QUARTZ_NETWORK`, before any engine call or state creation
 - **AND** an unknown nonempty mode fails with an invalid-mode diagnostic without image operations or agent startup
 
 #### Scenario: Provider by default
@@ -41,11 +41,11 @@ The wrapper SHALL accept `PI_CONTAINER_NETWORK=offline|mirror|provider|unrestric
 #### Scenario: Unrestricted keeps current behavior
 
 - **WHEN** an operator selects `unrestricted`
-- **THEN** the session has direct networking with the common launcher hardening, refuses exact `PI_CONTAINER_PODMAN=1`, starts a private session engine only when the library holds images, and needs no host Python, guard or qualification report
+- **THEN** the session has direct networking with the common launcher hardening, refuses exact `HULL_QUARTZ_PODMAN=1`, starts a private session engine only when the library holds images, and needs no host Python, guard or qualification report
 
 #### Scenario: Qualification is not an ordinary session
 
-- **WHEN** `--container-qualify` runs with no effective mode
+- **WHEN** `--hull-qualify` runs with no effective mode
 - **THEN** it qualifies the default mode, `provider`, with its protected fixtures, as the launcher and every Python helper resolve it
 - **AND** neither the operation nor its internal probe admits an arbitrary application command or bypasses enforcement
 
@@ -331,7 +331,7 @@ Provider mode SHALL set consistent uppercase and lowercase HTTP/HTTPS proxy valu
 #### Scenario: Host CA off and on
 - **WHEN** provider mode runs with host CA trust unset and then enabled with `1`
 - **THEN** the first run has no host CA mount or wrapper CA variables
-- **AND** the second has only the read-only bundle at `/pi-home/ca/bundle.pem` and the four CA variables pointing there
+- **AND** the second has only the read-only bundle at `/hull-home/ca/bundle.pem` and the four CA variables pointing there
 
 ### Requirement: Separate Pi provider profiles
 
@@ -391,7 +391,7 @@ Restricted sessions SHALL disable Pi's version check and telemetry where the tes
 - **THEN** the proxy denies it without adding vendor or CDN wildcards
 
 #### Scenario: Protected values cannot be overridden
-- **WHEN** the operator lists an optional-traffic variable in `PI_CONTAINER_ENV_VARS` or the host sets it to another value
+- **WHEN** the operator lists an optional-traffic variable in `HULL_QUARTZ_ENV_VARS` or the host sets it to another value
 - **THEN** the session receives the protected value, and the forwarding list skips the name with a notice
 
 #### Scenario: Provider-hosted tools
@@ -400,7 +400,7 @@ Restricted sessions SHALL disable Pi's version check and telemetry where the tes
 
 ### Requirement: Session-owned egress resource lifecycle
 
-Proxy resources, setup channels, transport endpoints, configuration and local clients SHALL have unique recoverable session ownership under `io.pi-container.*` labels. Setup failure SHALL stop launch and remove only owned resources. Cleanup SHALL share the launcher's bounded shutdown budget and preserve the primary exit status. Proxy failure SHALL leave outbound attempts closed without changing mode.
+Proxy resources, setup channels, transport endpoints, configuration and local clients SHALL have unique recoverable session ownership under `io.hull-quartz.*` labels. Setup failure SHALL stop launch and remove only owned resources. Cleanup SHALL share the launcher's bounded shutdown budget and preserve the primary exit status. Proxy failure SHALL leave outbound attempts closed without changing mode.
 
 #### Scenario: Concurrent sessions and setup interruption
 
@@ -499,7 +499,7 @@ Restricted preparation SHALL require native Linux x86_64 or aarch64, including a
 - **AND** host-side platform claims or emulated x86_64 binaries cannot satisfy the native architecture check
 
 ### Requirement: Credential-free local enforcement qualification
-`--container-qualify` and an eligible protected managed restricted launch needing fresh evidence SHALL run a bounded credential-free gate through the production launch and guard path and write a protected report. The qualified code identity SHALL include `launcher/core.sh` and `agent/launcher.sh`. Required denial checks SHALL have positive controls or show enforcing syscall rejection; missing fixtures, skipped checks, unrelated connectivity failure, or unavailable transport evidence SHALL fail qualification.
+`--hull-qualify` and an eligible protected managed restricted launch needing fresh evidence SHALL run a bounded credential-free gate through the production launch and guard path and write a protected report. The qualified code identity SHALL include `launcher/core.sh` and `agent/launcher.sh`. Required denial checks SHALL have positive controls or show enforcing syscall rejection; missing fixtures, skipped checks, unrelated connectivity failure, or unavailable transport evidence SHALL fail qualification.
 
 #### Scenario: Mandatory IP and IPC controls
 - **WHEN** offline, mirror or provider mode is qualified
@@ -517,7 +517,7 @@ Restricted preparation SHALL require native Linux x86_64 or aarch64, including a
 
 #### Scenario: Documented requalification triggers
 - **WHEN** the host reboots, or the active SELinux/AppArmor policy cannot be identified
-- **THEN** a protected managed launch qualifies on the new boot before application execution, and a direct manual launch requires `--container-qualify` for that boot
+- **THEN** a protected managed launch qualifies on the new boot before application execution, and a direct manual launch requires `--hull-qualify` for that boot
 - **AND** an unidentifiable policy prevents evidence reuse and forces full qualification before restricted application execution
 - **AND** the shipped release acceptance inventory is empty and the gate cannot add entries, so no installation reports release-measured
 
@@ -586,14 +586,14 @@ All Pi-specific values used by the shared network, launcher and setup components
 - **THEN** profile validation fails naming the field
 
 ### Requirement: Agent-neutral shared sandbox components
-The shared `launcher/`, `network/` and `setup/` components and shared tests, including the compiled guard, `tests/test_launcher.py` and `tests/fake_podman.py`, SHALL contain no agent identifiers and SHALL stay byte-identical to the reference copies in `sandbox-container`, checked by the unchanged `tests/test_alignment.py` and the per-agent SHA-256 manifest. In-container paths, the guard name and the multiplex protocol marker SHALL be agent-neutral. Host-visible images, labels, variables and installation paths SHALL come from the profile.
+The shared `launcher/`, `network/` and `setup/` components and shared tests, including the compiled guard, `tests/test_launcher.py` and `tests/fake_podman.py`, SHALL contain no agent identifiers and SHALL stay byte-identical to the reference copies in `hull-core`, checked by the unchanged `tests/test_alignment.py` and the per-agent SHA-256 manifest. In-container paths, the guard name and the multiplex protocol marker SHALL be agent-neutral. Host-visible images, labels, variables and installation paths SHALL come from the profile.
 
 #### Scenario: Shared component contains an agent identifier
 - **WHEN** a shared launcher, network or setup file contains an identifier declared by the profile outside the documented allow-list
 - **THEN** the credential-free alignment check fails
 
 #### Scenario: Shared component differs from the reference
-- **WHEN** a copied shared file differs from its SHA-256 recorded for the reference tag, or `diff -r` against a sibling `sandbox-container` checkout at that tag reports a difference
+- **WHEN** a copied shared file differs from its SHA-256 recorded for the reference tag, or `diff -r` against a sibling `hull-core` checkout at that tag reports a difference
 - **THEN** the credential-free alignment check fails
 
 #### Scenario: Unlisted file in a shared directory
@@ -670,10 +670,10 @@ Documentation SHALL map N01–N14 and C01–C14 to implementation and acceptance
 #### Scenario: Parity table
 
 - **WHEN** a reader compares the five wrappers
-- **THEN** `docs/network-contract.md` here and in `sandbox-container` show the same Pi row after parity synchronization, with authenticated compatibility recorded as pending until the operator checks run
+- **THEN** `docs/network-contract.md` here and in `hull-core` show the same Pi row after parity synchronization, with authenticated compatibility recorded as pending until the operator checks run
 
 ### Requirement: Private runtime hierarchies admit only verified read-only masks
-Before agent code runs, the restricted bootstrap SHALL reject every nested mount below `/tmp`, `/run` and `/var/tmp`, except the engine metadata file `/run/.containerenv`, the provider runtime `/run/sandbox-egress` and `/run/secrets` when it is a `tmpfs` whose per-mount options are read-only. Provider proxies and qualification gate containers SHALL also receive the read-only `/run/secrets` mask.
+Before agent code runs, the restricted bootstrap SHALL reject every nested mount below `/tmp`, `/run` and `/var/tmp`, except the engine metadata file `/run/.containerenv`, the provider runtime `/run/hull-egress` and `/run/secrets` when it is a `tmpfs` whose per-mount options are read-only. Provider proxies and qualification gate containers SHALL also receive the read-only `/run/secrets` mask.
 
 #### Scenario: Read-only secrets mask
 - **WHEN** a restricted session starts with the read-only tmpfs mask at `/run/secrets`

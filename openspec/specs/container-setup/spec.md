@@ -7,7 +7,7 @@ Provide an interactive, repeatable host-side procedure that prepares a usable Pi
 ## Requirements
 
 ### Requirement: Dedicated interactive setup invocation
-`--container-setup` SHALL run basic setup and `--container-advanced-setup` SHALL run advanced setup before ordinary runtime preflight. Each command SHALL require an interactive terminal and SHALL be used alone. Setup SHALL never implicitly start an ordinary Pi session. Help SHALL take precedence, describe both commands and remain side effect free.
+`--hull-setup` SHALL run basic setup and `--hull-advanced-setup` SHALL run advanced setup before ordinary runtime preflight. Each command SHALL require an interactive terminal and SHALL be used alone. Setup SHALL never implicitly start an ordinary Pi session. Help SHALL take precedence, describe both commands and remain side effect free.
 
 #### Scenario: Setup before runtime configuration exists
 - **WHEN** a terminal user requests either setup command with no protected installation or prepared image
@@ -108,7 +108,7 @@ Setup SHALL show selected settings, paths, service changes and required image ac
 - **AND** ordinary subsequent launches still require separate authorization for missing-image builds or refreshes
 
 ### Requirement: Protected complete installation
-Setup SHALL prepare all required files (including `launcher/core.sh` and `agent/launcher.sh`) in a native installation outside writable workspace, worktree-parent and state trees, validating ownership, ancestors and overlaps without repairing permissions or importing credentials. With `<host_root>` active, state mounts SHALL stay inside the allowed Pi and shared directories and away from sandbox control and sibling-wrapper paths, while workspaces stay outside `<host_root>`. Setup and smoke SHALL ignore `PI_CONTAINER_ENV_VARS` and `PI_CONTAINER_READONLY_STATE`.
+Setup SHALL prepare all required files (including `launcher/core.sh` and `agent/launcher.sh`) in a native installation outside writable workspace, worktree-parent and state trees, validating ownership, ancestors and overlaps without repairing permissions or importing credentials. With `<host_root>` active, state mounts SHALL stay inside the allowed Pi and shared directories and away from sandbox control and sibling-wrapper paths, while workspaces stay outside `<host_root>`. Setup and smoke SHALL ignore `HULL_QUARTZ_ENV_VARS` and `HULL_QUARTZ_READONLY_STATE`.
 
 #### Scenario: Checkout on a Windows mount
 - **WHEN** setup runs from a checkout on a permission-emulating Windows filesystem and the user selects a valid native installation
@@ -120,7 +120,7 @@ Setup SHALL prepare all required files (including `launcher/core.sh` and `agent/
 - **THEN** setup identifies the path and fails without modifying existing permissions or claiming completion
 
 #### Scenario: Host sandbox control and sibling paths stay isolated from state mounts
-- **WHEN** setup or a managed launch with `<host_root>` active selects a state directory that equals `<host_root>`, `<host_root>/pi-container`, or `<host_root>/shared`, or overlaps `machine.json`, `preferences.json`, `shared/mirrors/`, `shared/toolchains/`, or another wrapper's subtree
+- **WHEN** setup or a managed launch with `<host_root>` active selects a state directory that equals `<host_root>`, `<host_root>/hull-quartz`, or `<host_root>/shared`, or overlaps `machine.json`, `preferences.json`, `shared/mirrors/`, `shared/toolchains/`, or another wrapper's subtree
 - **THEN** validation fails before image preparation or container launch naming the conflicting path
 
 #### Scenario: Installed launcher core
@@ -129,7 +129,7 @@ Setup SHALL prepare all required files (including `launcher/core.sh` and `agent/
 
 ### Requirement: Mode-specific image and guard preparation
 
-Setup SHALL inspect or prepare the runtime image and the additional components required by the selected mode. Every mode SHALL also receive the session engine image (`localhost/pi-container-engine:latest`), built from its digest-pinned base, and the engine seccomp profile derived from the engine host's default profile. Restricted modes SHALL receive a validated static guard and digest manifest. Mirror and provider modes SHALL also receive a private egress runtime directory and an immutable proxy image identity. Provider mode SHALL receive a valid selected provider policy. Existing suitable artifacts SHALL be reused unless refresh is approved.
+Setup SHALL inspect or prepare the runtime image and the additional components required by the selected mode. Every mode SHALL also receive the session engine image (`localhost/hull-quartz-engine:latest`), built from its digest-pinned base, and the engine seccomp profile derived from the engine host's default profile. Restricted modes SHALL receive a validated static guard and digest manifest. Mirror and provider modes SHALL also receive a private egress runtime directory and an immutable proxy image identity. Provider mode SHALL receive a valid selected provider policy. Existing suitable artifacts SHALL be reused unless refresh is approved.
 
 #### Scenario: Fresh provider setup
 
@@ -162,7 +162,7 @@ Setup SHALL inspect or prepare the runtime image and the additional components r
 
 ### Requirement: Persistent non-secret managed launch preferences
 
-Setup SHALL save versioned non-secret preferences (schema 3) and a managed launcher usable from any workspace without exports. Preferences and launcher code SHALL stay outside application-writable mounts and be validated before use. The launcher SHALL preserve arguments, stdin, terminal handling and the current directory. Direct invocation SHALL accept explicit runtime modes. An unset or empty effective mode SHALL select Pi's provider default, which needs the provider settings or gets setup guidance. The saved workspace scope SHALL apply only to session launches: host management commands such as `--container-toolchain` and `--container-mirror` SHALL reach the wrapper with their arguments unchanged.
+Setup SHALL save versioned non-secret preferences (schema 3) and a managed launcher usable from any workspace without exports. Preferences and launcher code SHALL stay outside application-writable mounts and be validated before use. The launcher SHALL preserve arguments, stdin, terminal handling and the current directory. Direct invocation SHALL accept explicit runtime modes. An unset or empty effective mode SHALL select Pi's provider default, which needs the provider settings or gets setup guidance. The saved workspace scope SHALL apply only to session launches: host management commands such as `--hull-toolchain` and `--hull-mirror` SHALL reach the wrapper with their arguments unchanged.
 
 #### Scenario: New terminal and workspace
 
@@ -201,7 +201,7 @@ Setup SHALL save versioned non-secret preferences (schema 3) and a managed launc
 
 #### Scenario: Empty network override is not replaced
 
-- **WHEN** an operator explicitly sets `PI_CONTAINER_NETWORK` to an empty value for a managed launch whose saved mode is offline, mirror or unrestricted
+- **WHEN** an operator explicitly sets `HULL_QUARTZ_NETWORK` to an empty value for a managed launch whose saved mode is offline, mirror or unrestricted
 - **THEN** the empty value overrides the saved mode and the wrapper applies its provider default, with setup guidance when the provider settings are missing
 - **AND** it does not silently restore the saved mode
 
@@ -213,13 +213,13 @@ Setup SHALL save versioned non-secret preferences (schema 3) and a managed launc
 
 #### Scenario: Toolchain command with the saved worktree scope
 
-- **WHEN** setup saved the worktree scope and the operator runs the managed launcher with `--container-toolchain list`, on Linux or through the Windows entry
+- **WHEN** setup saved the worktree scope and the operator runs the managed launcher with `--hull-toolchain list`, on Linux or through the Windows entry
 - **THEN** the toolchain command lists the library and no session starts
 - **AND** a session started by the same launcher still mounts the parent of the current directory
 
 #### Scenario: Mirror command with the saved worktree scope
 
-- **WHEN** setup saved worktree scope and the operator invokes `--container-mirror add` through the managed launcher
+- **WHEN** setup saved worktree scope and the operator invokes `--hull-mirror add` through the managed launcher
 - **THEN** the host management command checks that the import is outside the widened workspace and the session's writable state mounts
 
 ### Requirement: Credential-preserving authentication assistance
@@ -342,7 +342,7 @@ Setup SHALL install the agent profile and its provider policy file together with
 - **THEN** it also installs `.version`, which the profile declares in `install.files` and the wrapper reads on every launch, and qualification binds it as installed code
 
 ### Requirement: Runtime image built through the Pi wrapper
-Setup SHALL build a new runtime image by running the installed release's `pi-container.sh --container-build` without Pi arguments, under maintenance authorization and with the candidate image tag, then inspect the candidate's immutable identity. The profile SHALL declare no `install.runtime_build` field: every wrapper's setup builds this way. The build SHALL use the same build arguments and `build-inputs-hash` label as a launch and start no session. A reused runtime image SHALL keep its labels. When host CA trust is enabled, setup SHALL pass the trust selection and the selected bundle to that build, and the wrapper SHALL give the bundle to its runtime build only as the non-persisted `build-ca` secret.
+Setup SHALL build a new runtime image by running the installed release's `hull-quartz.sh --hull-build` without Pi arguments, under maintenance authorization and with the candidate image tag, then inspect the candidate's immutable identity. The profile SHALL declare no `install.runtime_build` field: every wrapper's setup builds this way. The build SHALL use the same build arguments and `build-inputs-hash` label as a launch and start no session. A reused runtime image SHALL keep its labels. When host CA trust is enabled, setup SHALL pass the trust selection and the selected bundle to that build, and the wrapper SHALL give the bundle to its runtime build only as the non-persisted `build-ca` secret.
 
 #### Scenario: Fresh runtime build
 - **WHEN** approved setup has no reusable runtime image
@@ -410,7 +410,7 @@ Both workflows SHALL validate the budget answers using the launcher's rules and 
 - **AND** basic setup offers memory `6g` and carries forward lifetime `3600` without a question
 
 ### Requirement: Saved budgets govern managed launches and verification
-The managed launcher SHALL supply saved budgets and lifetime through `PI_CONTAINER_MEMORY_LIMIT`, `PI_CONTAINER_CPU_LIMIT`, `PI_CONTAINER_PIDS_LIMIT` and `PI_CONTAINER_RUN_TIMEOUT` when absent from the launch environment, while explicit variables take precedence. Setup smoke and qualification SHALL use saved values for every enforceable budget through cgroup controllers or the process rlimit fallback.
+The managed launcher SHALL supply saved budgets and lifetime through `HULL_QUARTZ_MEMORY_LIMIT`, `HULL_QUARTZ_CPU_LIMIT`, `HULL_QUARTZ_PIDS_LIMIT` and `HULL_QUARTZ_RUN_TIMEOUT` when absent from the launch environment, while explicit variables take precedence. Setup smoke and qualification SHALL use saved values for every enforceable budget through cgroup controllers or the process rlimit fallback.
 
 #### Scenario: Managed launch uses saved budgets
 - **WHEN** the user launches through the managed command with no budget variables exported
@@ -418,7 +418,7 @@ The managed launcher SHALL supply saved budgets and lifetime through `PI_CONTAIN
 - **AND** a restricted launch reuses the setup report when it matches the current identity and is reusable, or qualifies the same settings for the current host
 
 #### Scenario: Explicit override differs from qualified values
-- **WHEN** the user exports `PI_CONTAINER_MEMORY_LIMIT=16g` for a restricted managed launch qualified with `4g`
+- **WHEN** the user exports `HULL_QUARTZ_MEMORY_LIMIT=16g` for a restricted managed launch qualified with `4g`
 - **THEN** the managed bootstrap qualifies the effective 16g limit and starts Pi only after qualification succeeds
 
 #### Scenario: Smoke verifies saved values
@@ -518,7 +518,7 @@ When the Windows entry starts setup, setup SHALL omit the shell `PATH` guidance 
 
 #### Scenario: Setup from the Windows entry
 
-- **WHEN** the user runs `<name>.ps1 --container-setup`, or `--container-install` runs setup from the installed copy
+- **WHEN** the user runs `<name>.ps1 --hull-setup`, or `--hull-install` runs setup from the installed copy
 - **THEN** the setup output contains no `export PATH=` line, no shell startup file and no distribution path of the managed command, and the entry then prints how to start sessions
 
 #### Scenario: Login postponed from the Windows entry
@@ -605,13 +605,13 @@ Every image build context shipped by a release SHALL admit through its `.contain
 
 - **WHEN** setup builds the egress proxy image from `network/Containerfile`
 - **THEN** `network/.containerignore` admits `Containerfile`, `.containerignore`, and every module named in `COPY` (including `mirror.py`, `mirror_policy.py`, `mirror_cache.py`, and `mirror_metadata.py`)
-- **AND** every local module imported by those proxy files is copied into `/opt/sandbox-egress/`
+- **AND** every local module imported by those proxy files is copied into `/opt/hull-egress/`
 
 #### Scenario: Runtime image includes modules imported by copied egress code
 
 - **WHEN** the runtime image is built from `Containerfile`
 - **THEN** `.containerignore` admits every file copied by `Containerfile`
-- **AND** `Containerfile` copies `network/revisions.py` alongside `network/relay.py` and `network/mux.py` so `/opt/sandbox-egress/mux.py` resolves its local imports inside the built image
+- **AND** `Containerfile` copies `network/revisions.py` alongside `network/relay.py` and `network/mux.py` so `/opt/hull-egress/mux.py` resolves its local imports inside the built image
 
 #### Scenario: Proxy image reuse invalidates when the build-context allowlist changes
 
@@ -652,18 +652,18 @@ When the verified engine reports SELinux enabled, guided setup SHALL list in its
 - **THEN** no operator workspace or project directory is listed or labeled
 
 ### Requirement: Portable host wrapper preferences for machine recovery
-When a host sandbox data directory is active, setup SHALL save versioned non-secret portable preferences (`schema_version: 1`: `wrapper`, `network`, `auth`, `state_mode`, `yolo`, `worktree`, budgets, `run_timeout`, `trust_ca`) atomically to `<host_root>/pi-container/preferences.json` upon activation. On a fresh machine with no guest `setup.json`, setup SHALL validate and load `preferences.json` to seed defaults without auto-migrating guest credentials.
+When a host sandbox data directory is active, setup SHALL save versioned non-secret portable preferences (`schema_version: 1`: `wrapper`, `network`, `auth`, `state_mode`, `yolo`, `worktree`, budgets, `run_timeout`, `trust_ca`) atomically to `<host_root>/hull-quartz/preferences.json` upon activation. On a fresh machine with no guest `setup.json`, setup SHALL validate and load `preferences.json` to seed defaults without auto-migrating guest credentials.
 
 #### Scenario: Portable preferences saved on activation
 - **WHEN** setup activates a release with a host sandbox data directory active
-- **THEN** setup writes `<host_root>/pi-container/preferences.json` atomically with `schema_version: 1`, `wrapper: "pi-container"`, and only non-secret portable settings (omitting guest-local paths, image IDs, and credentials)
+- **THEN** setup writes `<host_root>/hull-quartz/preferences.json` atomically with `schema_version: 1`, `wrapper: "hull-quartz"`, and only non-secret portable settings (omitting guest-local paths, image IDs, and credentials)
 
 #### Scenario: Fresh Podman Machine seeds defaults from host preferences
-- **WHEN** the Podman Machine was recreated so no guest `setup.json` exists, `<host_root>/pi-container/preferences.json` exists, and the operator runs `--container-setup` or `--container-advanced-setup`
-- **THEN** setup validates `preferences.json`, seeds the questionnaire defaults (including `state_mode` mapping to `<host_root>/pi-container/config` or `<host_root>/pi-container/state`, `worktree`, `auth`, and saved budgets/lifetime in advanced setup), and neither copies nor imports guest-local credentials
+- **WHEN** the Podman Machine was recreated so no guest `setup.json` exists, `<host_root>/hull-quartz/preferences.json` exists, and the operator runs `--hull-setup` or `--hull-advanced-setup`
+- **THEN** setup validates `preferences.json`, seeds the questionnaire defaults (including `state_mode` mapping to `<host_root>/hull-quartz/config` or `<host_root>/hull-quartz/state`, `worktree`, `auth`, and saved budgets/lifetime in advanced setup), and neither copies nor imports guest-local credentials
 
 #### Scenario: Malformed or untrusted host preferences refused
-- **WHEN** `<host_root>/pi-container/preferences.json` is a symlink, has an unsupported schema version, contains unknown fields, mismatches `pi-container`, or fails privacy validation
+- **WHEN** `<host_root>/hull-quartz/preferences.json` is a symlink, has an unsupported schema version, contains unknown fields, mismatches `hull-quartz`, or fails privacy validation
 - **THEN** setup fails naming `preferences.json` before mutating installation state or preparing images
 
 ### Requirement: Post-setup saved toolchain restore prompt
@@ -671,11 +671,11 @@ After setup activates a release and finishes re-verification while a host sandbo
 
 #### Scenario: Operator accepts post-setup toolchain restore
 - **WHEN** setup activates a release on a fresh machine while `<host_root>/shared/toolchains/` contains saved recipes absent from the guest library and the operator answers yes
-- **THEN** setup invokes `--container-toolchain restore` using the activated release so missing toolchains are installed in dependency order and verified against the new runtime image
+- **THEN** setup invokes `--hull-toolchain restore` using the activated release so missing toolchains are installed in dependency order and verified against the new runtime image
 
 #### Scenario: Operator declines post-setup toolchain restore
 - **WHEN** saved host toolchain recipes are missing from the guest library and the operator declines the post-setup restore prompt
-- **THEN** setup completes normally, keeps the activated release ready, and prints `pi-container --container-toolchain restore` for later use
+- **THEN** setup completes normally, keeps the activated release ready, and prints `hull-quartz --hull-toolchain restore` for later use
 
 #### Scenario: Restore failure does not roll back the activated sandbox
 - **WHEN** the operator accepts the post-setup restore prompt and one or more saved recipes fail to restore
@@ -686,7 +686,7 @@ After setup activates a release and finishes re-verification while a host sandbo
 - **THEN** setup displays no toolchain restore prompt
 
 ### Requirement: Basic setup questions and defaults
-Basic setup SHALL select provider networking, offer its enabled provider choice and require a verified launch service. It SHALL set the compatible `PI_CONTAINER_YOLO` value, which has no effect on Pi tool approvals, prompt for memory, CPU and process budgets, and use the CA trust choice captured by the desktop entry when available.
+Basic setup SHALL select provider networking, offer its enabled provider choice and require a verified launch service. It SHALL set the compatible `HULL_QUARTZ_YOLO` value, which has no effect on Pi tool approvals, prompt for memory, CPU and process budgets, and use the CA trust choice captured by the desktop entry when available.
 
 #### Scenario: Basic setup with no saved settings
 - **WHEN** a first-time user explicitly chooses `anthropic` and accepts the basic budget defaults on an eligible engine

@@ -2,19 +2,19 @@
 
 ## Purpose
 
-Defines how Pi's launcher is built from the shared Bash core of the `sandbox-container` reference and Pi's own agent part, so launcher behavior is specified, fixed and tested once for all wrappers.
+Defines how Pi's launcher is built from the shared Bash core of the `hull-core` reference and Pi's own agent part, so launcher behavior is specified, fixed and tested once for all wrappers.
 
 ## Requirements
 
 ### Requirement: Launcher runs on the shared core
-`pi-container.sh` SHALL be the thin entry script of the reference. It SHALL be identical to the reference's `sandbox-container.sh` after the wrapper name is replaced, and SHALL only source `launcher/core.sh` with `agent/launcher.sh` and its arguments. `launcher/core.sh` SHALL be a byte-identical copy from the adopted reference tag, recorded in the reference-copy manifest. Pi SHALL NOT keep launcher logic outside the core and its agent part.
+`hull-quartz.sh` SHALL be the thin entry script of the reference. It SHALL be identical to the reference's `hull-core.sh` after the wrapper name is replaced, and SHALL only source `launcher/core.sh` with `agent/launcher.sh` and its arguments. `launcher/core.sh` SHALL be a byte-identical copy from the adopted reference tag, recorded in the reference-copy manifest. Pi SHALL NOT keep launcher logic outside the core and its agent part.
 
 #### Scenario: Core edited in this wrapper
 - **WHEN** `launcher/core.sh` differs from the adopted reference tag
 - **THEN** the reference-copy test fails naming the file
 
 #### Scenario: Entry script compared with the reference
-- **WHEN** `pi-container.sh` is compared with the reference entry script after replacing the wrapper name
+- **WHEN** `hull-quartz.sh` is compared with the reference entry script after replacing the wrapper name
 - **THEN** they are identical
 
 ### Requirement: Pi agent launcher part
@@ -33,8 +33,8 @@ Defines how Pi's launcher is built from the shared Bash core of the `sandbox-con
 
 #### Scenario: Help documents the agent variables
 
-- **WHEN** `--container-help` runs without Podman or `.version`
-- **THEN** after the common variables it lists `PI_CONTAINER_YOLO`, `PI_CONTAINER_GITCONFIG`, `PI_NPM_CACHE_SIZE` and each profile's credential with its forwarding rule, and states that the container is the only boundary around Pi's tools
+- **WHEN** `--hull-help` runs without Podman or `.version`
+- **THEN** after the common variables it lists `HULL_QUARTZ_YOLO`, `HULL_QUARTZ_GITCONFIG`, `HULL_QUARTZ_NPM_CACHE_SIZE` and each profile's credential with its forwarding rule, and states that the container is the only boundary around Pi's tools
 - **AND** it does not list `GEMINI_API_KEY`
 
 ### Requirement: Pi session settings from the agent part
@@ -48,29 +48,29 @@ The agent part SHALL make every build receive `PI_VERSION` from the first line o
 
 #### Scenario: Restricted settings win
 
-- **WHEN** a toolchain sets `PI_TELEMETRY=1` or `PI_CONTAINER_ENV_VARS` lists `PI_OFFLINE` in an offline, mirror or provider session
+- **WHEN** a toolchain sets `PI_TELEMETRY=1` or `HULL_QUARTZ_ENV_VARS` lists `PI_OFFLINE` in an offline, mirror or provider session
 - **THEN** the session has `PI_TELEMETRY=0`, `PI_OFFLINE=1` and `PI_SKIP_VERSION_CHECK=1`
 - **AND** the forwarding list skips `PI_OFFLINE` with a notice
 
 ### Requirement: Pi npm cache from the agent part
 
-Every session SHALL have a `noexec` tmpfs at `/pi-home/.npm` of `PI_NPM_CACHE_SIZE` (default `256M`). An invalid size SHALL stop the launch before any engine operation.
+Every session SHALL have a `noexec` tmpfs at `/hull-home/.npm` of `HULL_QUARTZ_NPM_CACHE_SIZE` (default `256M`). An invalid size SHALL stop the launch before any engine operation.
 
 #### Scenario: Npm cache size
 
-- **WHEN** `PI_NPM_CACHE_SIZE=1g` is set
-- **THEN** `/pi-home/.npm` is a 1 GiB `noexec` tmpfs
+- **WHEN** `HULL_QUARTZ_NPM_CACHE_SIZE=1g` is set
+- **THEN** `/hull-home/.npm` is a 1 GiB `noexec` tmpfs
 - **AND** a value such as `lots` stops the launch before any engine query naming the variable
 
 #### Scenario: Npm cache size from the Windows entry
 
-- **WHEN** a session starts from `pi-container.ps1` with `$env:PI_NPM_CACHE_SIZE = '1g'` set in PowerShell
-- **THEN** `/pi-home/.npm` keeps the default 256 MiB while `PI_CONTAINER_ENV_VARS` does not list `PI_NPM_CACHE_SIZE`
-- **AND** with `$env:PI_CONTAINER_ENV_VARS = 'PI_NPM_CACHE_SIZE'` it is a 1 GiB `noexec` tmpfs, as on Linux
+- **WHEN** a session starts from `hull-quartz.ps1` with `$env:HULL_QUARTZ_NPM_CACHE_SIZE = '1g'` set in PowerShell
+- **THEN** `/hull-home/.npm` keeps the default 256 MiB while `HULL_QUARTZ_ENV_VARS` does not list `HULL_QUARTZ_NPM_CACHE_SIZE`
+- **AND** with `$env:HULL_QUARTZ_ENV_VARS = 'HULL_QUARTZ_NPM_CACHE_SIZE'` it is a 1 GiB `noexec` tmpfs, as on Linux
 
 ### Requirement: Pi launcher tests cover only Pi's part
 
-Pi's launcher behavior (including leftover delegation refusal, session container engine wiring, and budgets) SHALL be tested by the shared `tests/test_launcher.py` and `tests/fake_podman.py`, copied unchanged from `sandbox-ref-37`. `tests/test_wrapper.py` SHALL test only Pi's hooks, agent data, credential rules per policy profile, and shipped policy inventories. A Pi launcher case that the shared tests do not cover SHALL be added to the reference first, not kept as a wrapper copy.
+Pi's launcher behavior (including leftover delegation refusal, session container engine wiring, and budgets) SHALL be tested by the shared `tests/test_launcher.py` and `tests/fake_podman.py`, copied unchanged from `hull-ref-37`. `tests/test_wrapper.py` SHALL test only Pi's hooks, agent data, credential rules per policy profile, and shipped policy inventories. A Pi launcher case that the shared tests do not cover SHALL be added to the reference first, not kept as a wrapper copy.
 
 #### Scenario: Wrapper runtime tests
 
@@ -80,7 +80,7 @@ Pi's launcher behavior (including leftover delegation refusal, session container
 #### Scenario: Disposable acceptance image
 
 - **WHEN** `test.sh` prepares its disposable image
-- **THEN** it builds it through `pi-container.sh --container-build`, so the image carries the core's `build-inputs-hash`
+- **THEN** it builds it through `hull-quartz.sh --hull-build`, so the image carries the core's `build-inputs-hash`
 
 ### Requirement: Launcher files pass ShellCheck
 
