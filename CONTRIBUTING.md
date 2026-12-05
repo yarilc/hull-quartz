@@ -35,15 +35,14 @@ container. Its primary concerns are:
 # Build your selected image first
 PI_CONTAINER_IMAGE=localhost/pi-container ./tests/run-runtime.sh
 
-# Restricted-mode and shared sandbox suites
-bash tests/run-runtime.sh --wrapper    # shared launcher and Pi wrapper tests
-bash tests/run-runtime.sh --shared     # suites copied from sandbox-container
+# Wrapper and restricted-mode suites
+bash tests/run-runtime.sh --wrapper    # Pi wrapper tests
 bash tests/run-runtime.sh --network    # restricted modes with real rootless Podman
 bash tests/run-runtime.sh --guard      # guard fixtures (toolchain image required)
 ```
 
 `launcher/`, `network/`, `setup/` and the shared tests are copied unchanged
-from `sandbox-container` (tag `sandbox-ref-38`); never edit them here. Fix a
+from `sandbox-container` (tag `sandbox-ref-57`); never edit them here. Fix a
 defect in `sandbox-container` first, then copy the files again and update the
 manifest in `tests/test_reference_copy.py`.
 
