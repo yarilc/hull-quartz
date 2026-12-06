@@ -25,7 +25,7 @@ The launcher SHALL consume `--hull-build`, `--hull-shell`, `--hull-git-worktree`
 
 - **WHEN** wrapper help is requested
 - **THEN** it names `HULL_QUARTZ_NETWORK` with its four values and the provider default, `HULL_QUARTZ_MAINTENANCE`, the CA variables, `--hull-qualify` and the `--hull-mirror` operations
-- **AND** it states the residual exfiltration limit of provider mode with each base profile's hosts
+- **AND** it explains remote inference through each base profile's hosts
 
 ### Requirement: Build and shell session modes
 

@@ -121,9 +121,8 @@ has read access and unrestricted egress.
   reads, `mirror` for approved dependency reads only, or `offline` to block
   external egress. The native guard and trusted service enforce these modes.
   Approved mirror upstreams can see allowed request paths and timing.
-- In provider mode the allowed host can still receive data sent with an
-  attacker's key or account (residual exfiltration). Mirror and offline modes
-  omit that provider channel. See [docs/network-contract.md](docs/network-contract.md).
+- Remote inference sends prompts and selected context to the configured provider.
+  See [the provider network contract](docs/network-contract.md#remote-inference-and-data-confidentiality).
 - Be cautious with untrusted project content or untrusted prompts.
 
 ### Host Git Config Exposure
