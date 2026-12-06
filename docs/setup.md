@@ -1,7 +1,7 @@
 # Interactive sandbox setup
 
 The durable contract is [container-setup](../openspec/specs/container-setup/spec.md).
-It is copied unchanged from `hull-core` at tag `hull-ref-1`
+It is copied unchanged from `hull-core` at tag `hull-ref-2`
 (`setup/`); Pi values come from `agent/profile.json`. The archived change
 `openspec/changes/archive/<date>-add-container-setup/` retains the design, tasks
 and delta specifications.
@@ -127,16 +127,9 @@ Host/authority, shared-service routing and provider forwarding remain opaque;
 this does not guarantee exclusive access to your provider account. Allowed
 services can still receive session data.
 
-Selecting provider mode prints a residual-exfiltration notice listing the hosts
-of each method (`anthropic: api.anthropic.com`; `openai: api.openai.com`;
-`openrouter: openrouter.ai`; `opencode-zen: opencode.ai`) and asks `Acknowledge that allowed provider hosts can
-receive data sent with foreign credentials? (yes/no)`. Destination binding cannot
-tell your credentials from attacker-supplied ones, so a prompt-injected agent can
-send workspace data to an allowed host with a foreign API key or account. Answering
-`no` returns to the network-mode question; no other mode is chosen for you. The
-acknowledgement is required on every setup run that selects provider mode and
-is not saved. Mirror and offline modes omit provider CONNECT. See the
-[network contract](network-contract.md#limits).
+The setup plan names the provider profile used for remote inference.
+For the destinations allowed by each profile, see the README. Scripts that drive
+the setup prompts should omit the former provider acknowledgement answer.
 
 Selecting mirror mode requires acknowledgement that approved upstreams can see
 request paths and timing. Choosing no returns to the network question. Setup
@@ -200,7 +193,7 @@ private `qualification/` directory. A failed or interrupted candidate keeps the
 previous release selected. Authentication remains a separate status.
 
 Existing managed restricted installations must rerun setup and approve the
-prepared image refresh for `hull-ref-1`. The current guard revision
+prepared image refresh for `hull-ref-2`. The current guard revision
 `abi3-seccomp-mux-v2` and mux protocol 2 require matching relay and proxy code.
 Manually prepared installations can invoke `--hull-qualify` after
 refreshing those components, with their explicit environment

@@ -93,8 +93,6 @@ class SetupRuntime(unittest.TestCase):
 
     def answers(self, mode, ca=False, method='openrouter'):
         answers = [('Protected native installation directory', str(self.root)), ('Network mode', mode)]
-        if mode == 'provider':
-            answers += [('Acknowledge that allowed provider hosts', 'yes')]
         if mode == 'mirror':
             answers += [('Acknowledge that approved mirror upstreams', 'yes')]
         if mode in ('provider', 'unrestricted'):
@@ -344,7 +342,7 @@ class SetupRuntime(unittest.TestCase):
         self.assertEqual(code, 0, output)
         for host in ('api.anthropic.com', 'api.openai.com', 'openrouter.ai', 'opencode.ai'):
             self.assertIn(host, output)
-        self.assertIn('Acknowledge that allowed provider hosts', output)
+        self.assertNotIn('Acknowledge that allowed provider hosts', output)
         self.assertIn('maintenance', output)
         self.assertIn('Sandbox: ready', output)
         self.assertIn('Authentication: pending', output)
