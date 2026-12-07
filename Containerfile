@@ -17,7 +17,7 @@
 FROM docker.io/library/node:22-bookworm-slim@sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb5c7279da
 
 ARG PI_VERSION
-ARG OPENSPEC_VERSION=2.0.0
+ARG OPENSPEC_VERSION=2.3.0
 
 # Bash with pipefail for RUN commands (hadolint DL4006).
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
@@ -76,16 +76,19 @@ RUN --mount=type=secret,id=build-ca,required=false \
     && rm -rf /var/lib/apt/lists/*
 
 # npm verifies the registry integrity of every package.
-RUN npm install --global --omit=dev \
-        "@earendil-works/pi-coding-agent@${PI_VERSION}" \
-        "@fission-ai/openspec@${OPENSPEC_VERSION}" \
+RUN --mount=type=secret,id=build-ca,required=false \
+    if [ -s /run/secrets/build-ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build-ca; fi \
+    && npm install --global --omit=dev "@earendil-works/pi-coding-agent@${PI_VERSION}" \
+    && npm install --global --omit=dev --ignore-scripts "@fission-ai/openspec@${OPENSPEC_VERSION}" \
     && test "$(pi --version)" = "${PI_VERSION}" \
     && test "$(openspec --version)" = "${OPENSPEC_VERSION}" \
     && rm -rf /root/.npm /root/.cache /hull-home \
-    && mkdir -m 1777 /hull-home
+    && mkdir -m 1777 /hull-home \
+    && mkdir -p /workspace
 
 # Agent-side relay for restricted sessions; the guard is mounted from the
 # protected installation at launch, never baked into this image.
 COPY network/relay.py network/mux.py network/revisions.py /opt/hull-egress/
 
+WORKDIR /workspace
 ENTRYPOINT ["pi"]
