@@ -42,7 +42,7 @@ bash tests/run-runtime.sh --guard      # guard fixtures (toolchain image require
 ```
 
 `launcher/`, `network/`, `setup/` and the shared tests are copied unchanged
-from `hull-core` (tag `hull-ref-4`); never edit them here. Fix a
+from `hull-core` (tag `hull-ref-5`); never edit them here. Fix a
 defect in `hull-core` first, then copy the files again and update the
 manifest in `tests/test_reference_copy.py`.
 
