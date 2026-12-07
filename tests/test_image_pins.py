@@ -161,11 +161,14 @@ class ImagePinTests(unittest.TestCase):
                                                   '@fission-ai/openspec@latest'),
             'unversioned package': self.recipe.replace('"@fission-ai/openspec@${OPENSPEC_VERSION}"',
                                                        '@fission-ai/openspec'),
-            'version range': self.recipe.replace('ARG OPENSPEC_VERSION=2.0.0', 'ARG OPENSPEC_VERSION=^2.0.0'),
+            'version range': re.sub(r'(?m)^ARG OPENSPEC_VERSION=\S+', 'ARG OPENSPEC_VERSION=^2.3.0', self.recipe, count=1),
             'missing package': self.recipe.replace('"@fission-ai/openspec@${OPENSPEC_VERSION}" \\\n', ''),
-            'remote installer': self.recipe.replace('RUN npm install --global --omit=dev \\\n',
-                                                    'RUN curl -fsSL https://example.invalid/install.sh | bash \\\n'
-                                                    '    && npm install --global --omit=dev \\\n'),
+            'remote installer': self.recipe.replace(
+                '    && npm install --global --omit=dev ',
+                '    && curl -fsSL https://example.invalid/install.sh | bash \\\n'
+                '    && npm install --global --omit=dev ',
+                1,
+            ),
             'unexpected package': self.recipe.replace('"@fission-ai/openspec@${OPENSPEC_VERSION}" \\\n',
                                                       '"@fission-ai/openspec@${OPENSPEC_VERSION}" \\\n'
                                                       '        "bun@1.3.14" \\\n'),
@@ -203,14 +206,11 @@ class ImagePinTests(unittest.TestCase):
                 self.assertTrue(transport_violations(recipe))
 
     def test_workdir_needs_no_engine_creation(self):
-        # Pi declares no WORKDIR; a future one must be created by an earlier build step.
         self.assertEqual(workdir_violations(self.recipe), [])
-        self.assertNotIn('WORKDIR', self.recipe)
-        mutated = self.recipe.replace('ENTRYPOINT ["pi"]', 'WORKDIR /workspace\nENTRYPOINT ["pi"]')
+        self.assertIn('WORKDIR /workspace', self.recipe)
+        mutated = self.recipe.replace('    && mkdir -p /workspace\n', '')
+        self.assertNotEqual(mutated, self.recipe)
         self.assertEqual(workdir_violations(mutated), ['WORKDIR is not created by a build step: /workspace'])
-        created = self.recipe.replace('    && mkdir -m 1777 /hull-home', '    && mkdir -m 1777 /hull-home \\\n    && mkdir -p /workspace')
-        self.assertNotEqual(created, self.recipe)
-        self.assertEqual(workdir_violations(created.replace('ENTRYPOINT ["pi"]', 'WORKDIR /workspace\nENTRYPOINT ["pi"]')), [])
 
 
 

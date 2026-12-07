@@ -1825,3 +1825,12 @@ Replaced the four separate Pi provider profiles (`anthropic-api`, `openai-api`, 
 
 - Re-run `./hull-quartz.sh --hull-setup` on existing developer machines to migrate saved setups from the old per-provider profiles (`anthropic`, `openai`, `openrouter`, `opencode-zen`) to `pi`.
 - Rebuild `localhost/hull-quartz:latest` and run live containerized runtime/network checks (`tests/run-runtime.sh --network --setup`) plus `tools/shellcheck.sh .` and `tools/powershell.sh .` on a host with full container-build access.
+
+
+## 2026-12-07 — Update shared `node:22-bookworm-slim` base digest
+
+- **Change:** `update-node-22-bookworm-slim-base` (workspace root OpenSpec change)
+- **Base image:** updated `Containerfile` `FROM` from `docker.io/library/node:22-bookworm-slim@sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb5c7279da` (Node.js 22.23.4) to `docker.io/library/node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb` (Node.js 22.23.5, multi-arch `linux/amd64` + `linux/arm64`, created `2026-11-24`). `.version` (`1.5.2`), `OPENSPEC_VERSION=2.3.0`, and all shared `hull-core` files remain unchanged.
+- **Test fix:** updated `tests/test_image_pins.py` (`version range`, `remote installer`, and `test_workdir_needs_no_engine_creation`) to match the current `Containerfile` (`OPENSPEC_VERSION=2.3.0`, `build-ca` secret mount on `npm install`, and explicit `WORKDIR /workspace` created by `mkdir -p /workspace`).
+- **Checks executed:** `python3 -B -m unittest tests.test_image_pins tests.test_alignment tests.test_reference_copy` — **35/35 OK** (0 skipped, 0 failures).
+- **Host build & runtime verification:** Operator rebuilt all Hull images on the host with the new base digest; active container runtime verified `node --version` = `v22.23.5` and `openspec --version` = `2.3.0`.
