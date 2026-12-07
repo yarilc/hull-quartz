@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "revision": "pi-2026-12-07-v2",
+  "revision": "pi-2026-12-07-v3",
   "source_date": "2026-12-07",
   "sources": [
     "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/providers.md",
-    "https://github.com/earendil-works/pi/blob/v1.5.2/packages/ai/src/env-api-keys.ts",
+    "https://github.com/earendil-works/pi/blob/v1.8.0/packages/ai/src/env-api-keys.ts",
     "https://github.com/earendil-works/pi/tree/main/packages/ai/catalog/providers"
   ],
   "tested": {
-    "cli": "1.5.2 (version query, static endpoint inventory against earendil-works/pi v1.5.2 and main catalog on 2026-12-07)",
+    "cli": "1.8.0 (static endpoint inventory against earendil-works/pi v1.8.0 catalog on 2026-12-07)",
     "node": "22 (image base)",
     "authentication": "unverified: operator API-key requests across the 35 fixed provider hosts pending operator verification"
   },

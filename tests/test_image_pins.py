@@ -151,7 +151,7 @@ class ImagePinTests(unittest.TestCase):
         self.assertEqual(cli_mismatch(version, self.tested_cli), None)
         message = cli_mismatch('1.5.3', self.tested_cli)
         self.assertIn('1.5.3', message)
-        self.assertIn('1.5.2', message)
+        self.assertIn(version, message)
 
     def test_mutated_recipes_are_rejected(self):
         digest = re.search(r'@sha256:[a-f0-9]{64}', self.recipe)

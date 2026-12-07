@@ -6,7 +6,7 @@
 
 ## Supported providers (38 built-in Pi providers across 35 enabled hosts)
 
-All 35 hosts are verified fixed HTTPS (`:443`) inference endpoints from the [Pi Providers documentation](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/providers.md) and Pi's provider catalog (`packages/ai/catalog/providers/`, `packages/ai/src/env-api-keys.ts`, `packages/ai/src/api/cloudflare.ts`, and `packages/ai/src/providers/radius-config.ts`, identical across pinned Pi `1.5.2` and `main`).
+All 35 hosts are verified fixed HTTPS (`:443`) inference endpoints from the [Pi Providers documentation](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/providers.md) and Pi's provider catalog (`packages/ai/catalog/providers/`, `packages/ai/src/env-api-keys.ts`, `packages/ai/src/api/cloudflare.ts`, and `packages/ai/src/providers/radius-config.ts`, verified on pinned Pi `1.8.0`).
 
 | Provider | Pi ID | Enabled host (`:443`) | Credential variable(s) | `HULL_QUARTZ_PROVIDER` value |
 | --- | --- | --- | --- | --- |

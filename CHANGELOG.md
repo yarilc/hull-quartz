@@ -10,6 +10,12 @@ for the wrapper script (distinct from the Pi Coding Agent version in `.version`)
 
 ## [Unreleased]
 
+### Changed
+
+- Pin Pi `1.8.0` (`@earendil-works/pi-coding-agent@1.8.0`) in `.version` and
+  bump `agent/policies/default.json` revision to `pi-2026-12-07-v3` with the
+  existing 35-host unified `pi` egress profile unchanged.
+
 ### Added
 
 - OpenCode Zen provider method (`opencode-zen`, `OPENCODE_API_KEY`, host

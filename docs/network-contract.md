@@ -111,7 +111,7 @@ Restricted launches follow the shared launcher core order:
 
 | Profile | Destinations | Authentication | Status |
 | --- | --- | --- | --- |
-| `pi` | 35 verified fixed HTTPS:443 hosts covering 38 built-in Pi providers (see [docs/providers.md](providers.md)) | Interactive `/login` (`~/.pi/agent/auth.json`), `HULL_QUARTZ_ENV_VARS`, or `HULL_QUARTZ_PROVIDER` | Inventory confirmed against `earendil-works/pi` `v1.5.2` and `main` on 2026-12-07; per-provider live API-key calls pending operator verification |
+| `pi` | 35 verified fixed HTTPS:443 hosts covering 38 built-in Pi providers (see [docs/providers.md](providers.md)) | Interactive `/login` (`~/.pi/agent/auth.json`), `HULL_QUARTZ_ENV_VARS`, or `HULL_QUARTZ_PROVIDER` | Inventory confirmed against `earendil-works/pi` `v1.8.0` on 2026-12-07 (`pi-2026-12-07-v3`); per-provider live API-key calls pending operator verification |
 
 > **Security trade-off:** The unified `pi` profile trades single-vendor egress isolation for multi-provider flexibility across Pi's built-in fixed-host catalog. Operators who need single-host isolation can pass a narrower custom policy via `HULL_QUARTZ_NETWORK_POLICY` and `HULL_QUARTZ_NETWORK_PROFILE`.
 

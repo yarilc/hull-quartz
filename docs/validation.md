@@ -1834,3 +1834,15 @@ Replaced the four separate Pi provider profiles (`anthropic-api`, `openai-api`, 
 - **Test fix:** updated `tests/test_image_pins.py` (`version range`, `remote installer`, and `test_workdir_needs_no_engine_creation`) to match the current `Containerfile` (`OPENSPEC_VERSION=2.3.0`, `build-ca` secret mount on `npm install`, and explicit `WORKDIR /workspace` created by `mkdir -p /workspace`).
 - **Checks executed:** `python3 -B -m unittest tests.test_image_pins tests.test_alignment tests.test_reference_copy` — **35/35 OK** (0 skipped, 0 failures).
 - **Host build & runtime verification:** Operator rebuilt all Hull images on the host with the new base digest; active container runtime verified `node --version` = `v22.23.5` and `openspec --version` = `2.3.0`.
+
+
+## 2026-12-07 — Upgrade Pi Coding Agent to `1.8.0`
+
+- **Change:** `upgrade-pi-1-8-0`
+- **Version pinned:** `.version` updated from `1.5.2` to `1.8.0` (`@earendil-works/pi-coding-agent@1.8.0` verified on npm, `engines.node >=22.19.0`, compatible with `Node.js 22.23.5`).
+- **Policy:** updated `agent/policies/default.json` to `revision: "pi-2026-12-07-v3"`, `sources` tag `v1.8.0`, and `tested.cli: "1.8.0 ..."`, keeping all 35 fixed HTTPS:443 destinations unchanged.
+- **Tests & docs:** updated `tests/test_image_pins.py` and `tests/test_network_runtime.py` to read `.version` dynamically instead of hardcoding `'1.5.2'`; updated `docs/network-contract.md`, `docs/providers.md`, `docs/setup.md`, and `CHANGELOG.md`.
+- **Checks executed:**
+  - `python3 -B -m unittest tests.test_image_pins tests.test_network_policy tests.test_agent_profile tests.test_alignment tests.test_reference_copy` — **77 tests, 0 failures, 0 errors** (75 passed, 2 skipped for native protected ancestors).
+  - `python3 -B -m py_compile tests/test_network_runtime.py`, `git grep "1\.5\.2" tests/` (0 matches), `../hull-core/tools/render_docs.py --target . --tag hull-ref-5 --check`, `git diff --check`, `openspec validate upgrade-pi-1-8-0 --strict` — **all PASS**.
+- **Host build & live smoke test:** Operator rebuilt `localhost/hull-quartz:latest` on the host and confirmed a live Pi `1.8.0` smoke test passed.

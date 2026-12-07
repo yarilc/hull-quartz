@@ -29,7 +29,7 @@ state path, installation path, worktree scope or launch endpoint. The four
 methods select `anthropic-api`, `openai-api`, `openrouter-api` or
 `opencode-zen` in the protected policy. Setup does not ask for API keys.
 
-Pi 1.5.2 has no tool-approval layer: its tools run without prompts and the
+Pi 1.8.0 has no tool-approval layer: its tools run without prompts and the
 container is the only boundary. The permission-bypass question is kept so the
 managed launcher can save `HULL_QUARTZ_YOLO=0` or `1` as for the other
 wrappers. `0` is silent; `1` prints a notice that the setting has no
