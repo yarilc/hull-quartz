@@ -35,9 +35,9 @@ English. Communicate with the user in the language and style the user asks for.
 - `tests/test_image_pins.py` rejects floating image inputs and a `.version`
   that differs from the policy's `tested.cli`.
 - `agent/profile.json` and `agent/policies/default.json` hold every Pi-specific
-  value used by the shared network code (identity, images, state layout and the
-  four provider profiles, the same methods as OpenCode: `anthropic-api`,
-  `openai-api`, `openrouter-api` and `opencode-zen`). Restricted preparation, proxy lifecycle and restricted
+  value used by the shared network code (identity, images, state layout, and the
+  unified `pi` provider profile covering 35 fixed HTTPS:443 hosts / 38 built-in
+  Pi providers; see `docs/providers.md`). Restricted preparation, proxy lifecycle and restricted
   container arguments come from `network/session.py` (`prepare`, `start`,
   `agent-args`, `stop`); never re-implement them inline.
 - `launcher/` (including `launcher/engine/`, `launcher/macos/` and `launcher/windows/`),

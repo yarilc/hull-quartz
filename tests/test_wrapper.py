@@ -29,12 +29,11 @@ LABEL_HASH = build_inputs_hash(ROOT, ('.version', 'network/revisions.py'))
 NOTICE = 'HULL_QUARTZ_YOLO has no effect: Pi has no tool-approval layer'
 TRUE = ('1', 'true', 'TrUe', 'yes', 'YES')
 FALSE = ('', '0', 'false', 'FaLsE', 'no', 'nO')
-KEYS = {'anthropic-api': 'ANTHROPIC_API_KEY', 'openai-api': 'OPENAI_API_KEY',
-        'openrouter-api': 'OPENROUTER_API_KEY', 'opencode-zen': 'OPENCODE_API_KEY'}
-HOSTS = {'anthropic-api': 'api.anthropic.com', 'openai-api': 'api.openai.com',
-         'openrouter-api': 'openrouter.ai', 'opencode-zen': 'opencode.ai'}
-# Pi still reads these, but no profile offers Gemini: no session receives them.
-GEMINI_KEYS = ('GEMINI_API_KEY', 'GOOGLE_API_KEY')
+KEYS = {'anthropic': 'ANTHROPIC_API_KEY', 'openai': 'OPENAI_API_KEY',
+        'openrouter': 'OPENROUTER_API_KEY', 'opencode': 'OPENCODE_API_KEY',
+        'google': 'GEMINI_API_KEY'}
+SAMPLE_HOSTS = ('api.anthropic.com', 'api.openai.com', 'openrouter.ai', 'opencode.ai',
+                'generativelanguage.googleapis.com', 'api.cloudflare.com', 'radius.pi.dev')
 RESTRICTED = ('PI_OFFLINE=1', 'PI_SKIP_VERSION_CHECK=1', 'PI_TELEMETRY=0')
 
 
@@ -118,12 +117,10 @@ class WrapperTests(unittest.TestCase):
                                 text=True, capture_output=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
         for text in ('HULL_QUARTZ_YOLO', 'no tool-approval', 'container is the only boundary',
-                     "Pi's --approve trusts project-local files", 'HULL_QUARTZ_GITCONFIG', 'HULL_QUARTZ_NPM_CACHE_SIZE',
-                     'default: 256M', *KEYS.values(), 'HULL_QUARTZ_ENV_VARS lists them',
-                     'PI_OFFLINE=1, PI_SKIP_VERSION_CHECK=1', *(f'{p}: {h}' for p, h in HOSTS.items())):
+                     "Pi's --approve trusts project-local files", 'HULL_QUARTZ_PROVIDER', 'HULL_QUARTZ_GITCONFIG',
+                     'HULL_QUARTZ_NPM_CACHE_SIZE', 'default: 256M', 'docs/providers.md', '/login',
+                     'HULL_QUARTZ_ENV_VARS', 'PI_OFFLINE=1, PI_SKIP_VERSION_CHECK=1', 'pi: ', *SAMPLE_HOSTS):
             self.assertIn(text, result.stdout)
-        for text in ('GEMINI_API_KEY', 'gemini-api', 'generativelanguage.googleapis.com'):
-            self.assertNotIn(text, result.stdout)
         self.assertLess(result.stdout.index('HULL_QUARTZ_NETWORK'), result.stdout.index('HULL_QUARTZ_YOLO'))
         self.assertFalse(self.log.exists())
         self.assertEqual(sorted(p.name for p in self.home.iterdir()), [])
@@ -265,7 +262,8 @@ class RestrictedTests(WrapperTests):
         shutil.copyfile(ROOT / 'agent/policies/default.json', self.policy)
         self.runtime = self.base / 'runtime'
         self.runtime.mkdir(mode=0o700)
-        self.keys = {name: 'host-' + name for name in (*KEYS.values(), *GEMINI_KEYS)}
+        self.keys = {name: 'host-' + name for name in (*KEYS.values(), 'OPENAI_BASE_URL', 'AZURE_OPENAI_API_KEY',
+                                                       'AZURE_OPENAI_BASE_URL', 'GH_TOKEN')}
         self.restricted = {'FAKE_NETWORK': '1', 'FAKE_INFO': 'true linux true',
                            'CONTAINER_HOST': 'unix:///run/service.sock', **self.keys,
                            'FAKE_PLATFORM': json.dumps({
@@ -278,7 +276,7 @@ class RestrictedTests(WrapperTests):
         return self.run_wrapper(*args, wrapper=self.wrapper, HULL_QUARTZ_NETWORK='offline',
                                 **(self.restricted | env))
 
-    def run_provider(self, *args, profile='anthropic-api', **env):
+    def run_provider(self, *args, profile='pi', **env):
         return self.run_wrapper(*args, wrapper=self.wrapper, HULL_QUARTZ_NETWORK='provider',
                                 HULL_QUARTZ_NETWORK_PROFILE=profile,
                                 HULL_QUARTZ_NETWORK_POLICY=str(self.policy),
@@ -354,20 +352,56 @@ class RestrictedTests(WrapperTests):
         self.assertTrue(forwarded.isdisjoint((*KEYS.values(), 'HTTPS_PROXY', 'SSL_CERT_FILE')))
         self.assertFalse(any(value in ' '.join(create) for value in self.keys.values()))
 
-    def test_provider_key_per_profile(self):
-        for profile, key in KEYS.items():
-            with self.subTest(profile=profile):
-                # Another profile's key listed for forwarding is skipped with a notice.
-                other = next(name for name in KEYS.values() if name != key)
-                result = self.run_provider('-p', 'x', profile=profile, HULL_QUARTZ_ENV_VARS=other)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertIn(f'network profile={profile}', result.stderr)
-                create = self.agent_create()
-                environment = self.environment(create)
-                self.assertEqual([e for e in environment if e in KEYS.values()], [key])
-                self.assertTrue({e.split('=')[0] for e in environment}.isdisjoint(GEMINI_KEYS))
-                self.assertIn(f'skipping {other}', result.stderr)
-                self.assertFalse(any(value in ' '.join(create) for value in self.keys.values()))
+    def test_provider_mode_forwarding_and_provider_shorthand(self):
+        # Unified pi profile forwards no provider key unless requested via HULL_QUARTZ_ENV_VARS or HULL_QUARTZ_PROVIDER.
+        result = self.run_provider('-p', 'x')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('network profile=pi', result.stderr)
+        environment = self.environment(self.agent_create())
+        self.assertTrue({e.split('=')[0] for e in environment}.isdisjoint(KEYS.values()))
+
+        # Explicit HULL_QUARTZ_ENV_VARS forwards multiple provider keys without reservation conflicts.
+        result = self.run_provider('-p', 'x', HULL_QUARTZ_ENV_VARS='ANTHROPIC_API_KEY OPENAI_API_KEY GEMINI_API_KEY')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        create = self.agent_create()
+        environment = self.environment(create)
+        for name in ('ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'GEMINI_API_KEY'):
+            self.assertIn(name, environment)
+            self.assertNotIn(f'skipping {name}', result.stderr)
+        self.assertNotIn('GH_TOKEN', environment)
+        self.assertFalse(any(value in ' '.join(create) for value in self.keys.values()))
+
+        # HULL_QUARTZ_PROVIDER forwards the selected provider's variables; base-URL overrides stay unrestricted-only.
+        result = self.run_provider('-p', 'x', HULL_QUARTZ_PROVIDER='openai')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        environment = self.environment(self.agent_create())
+        self.assertIn('OPENAI_API_KEY', environment)
+        self.assertNotIn('OPENAI_BASE_URL', environment)
+        self.assertNotIn('ANTHROPIC_API_KEY', environment)
+
+        result = self.run_wrapper('-p', 'x', HULL_QUARTZ_PROVIDER='openai', **self.keys)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        environment = self.environment(self.agent_create())
+        self.assertIn('OPENAI_API_KEY', environment)
+        self.assertIn('OPENAI_BASE_URL', environment)
+
+        result = self.run_provider('-p', 'x', HULL_QUARTZ_PROVIDER='azure')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        environment = self.environment(self.agent_create())
+        self.assertIn('AZURE_OPENAI_API_KEY', environment)
+        self.assertNotIn('AZURE_OPENAI_BASE_URL', environment)
+
+        # Offline and mirror modes never forward provider variables even when HULL_QUARTZ_PROVIDER is set.
+        for run in (self.run_offline, self.run_mirror):
+            result = run('-p', 'x', HULL_QUARTZ_PROVIDER='openai')
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotIn('OPENAI_API_KEY', self.environment(self.agent_create()))
+
+        # Invalid HULL_QUARTZ_PROVIDER values fail before engine queries.
+        for bad in ('', 'OpenAI', 'unknown-provider'):
+            with self.subTest(bad=bad):
+                result = self.run_fresh(HULL_QUARTZ_PROVIDER=bad)
+                self.assert_refused_before_engine(result, 'HULL_QUARTZ_PROVIDER')
 
     def test_restricted_shell_and_probe_receive_no_yolo_notice(self):
         for run in (self.run_offline, self.run_provider):

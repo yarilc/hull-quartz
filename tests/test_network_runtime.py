@@ -229,7 +229,7 @@ class NetworkRuntime(unittest.TestCase):
         value = json.loads((ROOT / 'agent/policies/default.json').read_text())
         value['profiles']['controlled-test'] = {'authentication': 'custom', 'disable_optional_traffic': True,
             'destinations': [{'host': 'localhost.localdomain', 'port': 8443, 'addresses': ['127.0.0.1', '::1']}]}
-        for name in ('anthropic-api', 'openai-api', 'openrouter-api', 'opencode-zen'):
+        for name in ('pi',):
             profile = json.loads(json.dumps(value['profiles'][name]))
             for destination in profile['destinations']:
                 destination['addresses'] = ['127.0.0.1']
@@ -255,19 +255,15 @@ class NetworkRuntime(unittest.TestCase):
         _, environment = self.provider_fixture()
         shutil.copyfile(ROOT / 'tests/tls_binding_fixture.py', self.project / 'binding.py')
         for profile, hosts in (('controlled-test', 'localhost.localdomain'),
-                               ('controlled-anthropic-api', 'api.anthropic.com'),
-                               ('controlled-openai-api', 'api.openai.com'),
-                               ('controlled-openrouter-api', 'openrouter.ai'),
-                               ('controlled-opencode-zen', 'opencode.ai')):
+                               ('controlled-pi', 'api.anthropic.com api.openai.com openrouter.ai opencode.ai generativelanguage.googleapis.com')):
             result = self.shell('python3 binding.py ' + hosts + '\n', **(environment | {
                 'HULL_QUARTZ_NETWORK_PROFILE': profile}))
             self.assert_success(result)
             self.assertIn('tls-destination-binding-ok', result.stdout)
-        # Optional Pi hosts and other providers, Gemini included, are policy
-        # denials, even though the fixture resolver and certificate would still serve them.
+        # Optional Pi hosts and unapproved domains remain policy denials.
         result = self.shell("""python3 - <<'PY'
 import socket
-for host in ('pi.dev', 'registry.npmjs.org', 'api.openai.com', 'generativelanguage.googleapis.com'):
+for host in ('pi.dev', 'registry.npmjs.org'):
     connection = socket.create_connection(('127.0.0.1', 18080), 5)
     connection.sendall(('CONNECT ' + host + ':443 HTTP/1.1\\r\\n\\r\\n').encode())
     response = connection.recv(64)
@@ -275,7 +271,7 @@ for host in ('pi.dev', 'registry.npmjs.org', 'api.openai.com', 'generativelangua
     connection.close()
 print('optional-hosts-denied')
 PY
-""", **(environment | {'HULL_QUARTZ_NETWORK_PROFILE': 'controlled-openrouter-api'}))
+""", **(environment | {'HULL_QUARTZ_NETWORK_PROFILE': 'controlled-pi'}))
         self.assert_success(result)
         self.assertIn('optional-hosts-denied', result.stdout)
         self.assertIn('policy-denied', result.stderr)
@@ -352,14 +348,17 @@ sys.exit(37)
                 'HTTPS_PROXY': 'http://host-proxy.invalid:3128', 'PI_OFFLINE': '0'}
         protected = 'test "$PI_OFFLINE" = 1; test "$PI_SKIP_VERSION_CHECK" = 1; test "$PI_TELEMETRY" = 0; test "$HULL_QUARTZ_CONFIG_DIR" = /hull-home/.pi'
         for state in ('', self.env['HULL_QUARTZ_STATE_DIR']):
-            for profile, credential in (('controlled-test', None), ('anthropic-api', 'ANTHROPIC_API_KEY'),
-                                        ('openai-api', 'OPENAI_API_KEY'), ('openrouter-api', 'OPENROUTER_API_KEY'),
-                                        ('opencode-zen', 'OPENCODE_API_KEY')):
-                with self.subTest(state=state, profile=profile):
-                    checks = [f'test "${{{name}}}" = {value}' if name == credential else f'test -z "${{{name}+x}}"'
+            for profile, extra, expected in (
+                ('controlled-test', {}, set()),
+                ('pi', {}, set()),
+                ('pi', {'HULL_QUARTZ_PROVIDER': 'anthropic'}, {'ANTHROPIC_API_KEY'}),
+                ('pi', {'HULL_QUARTZ_ENV_VARS': 'OPENAI_API_KEY GEMINI_API_KEY'}, {'OPENAI_API_KEY', 'GEMINI_API_KEY'}),
+            ):
+                with self.subTest(state=state, profile=profile, extra=extra):
+                    checks = [f'test "${{{name}}}" = {value}' if name in expected else f'test -z "${{{name}+x}}"'
                               for name, value in keys.items() if name not in ('HTTPS_PROXY', 'PI_OFFLINE')]
                     checks.append('test "$HTTPS_PROXY" = http://127.0.0.1:18080')
-                    result = self.shell('\n'.join(checks) + '\n' + protected + '\n', **(environment | keys | {
+                    result = self.shell('\n'.join(checks) + '\n' + protected + '\n', **(environment | keys | extra | {
                         'HULL_QUARTZ_STATE_DIR': state, 'HULL_QUARTZ_NETWORK_PROFILE': profile}))
                     self.assert_success(result)
             values = self.env | environment | {'HULL_QUARTZ_STATE_DIR': state}

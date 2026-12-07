@@ -333,43 +333,26 @@ Provider mode SHALL set consistent uppercase and lowercase HTTP/HTTPS proxy valu
 - **THEN** the first run has no host CA mount or wrapper CA variables
 - **AND** the second has only the read-only bundle at `/hull-home/ca/bundle.pem` and the four CA variables pointing there
 
-### Requirement: Separate Pi provider profiles
-
-Provider mode SHALL require a named protected profile that describes the upstream service rather than the model brand. The base profiles SHALL be:
-
-- `anthropic-api`, allowing `api.anthropic.com:443`;
-- `openai-api`, allowing `api.openai.com:443`;
-- `openrouter-api`, allowing `openrouter.ai:443`;
-- `opencode-zen`, allowing the OpenCode Zen hosts measured on the pinned Pi version.
-
-Hosts SHALL be confirmed on the pinned Pi version. Wildcards SHALL NOT be used. The default policy SHALL NOT declare a Gemini profile.
+### Requirement: Unified Pi provider profile
+Provider mode SHALL provide a single base protected profile named `pi` covering the 35 fixed-host HTTPS:443 destinations (38 built-in Pi providers) compatible with `hull-quartz` as confirmed against the pinned Pi release. Wildcards SHALL NOT be used. The complete list of supported providers and enabled hosts SHALL be documented in `docs/providers.md`.
 
 #### Scenario: API profile
-
-- **WHEN** `anthropic-api` is selected
-- **THEN** only `api.anthropic.com:443` is reachable, and other providers, update checks and unrelated feature hosts are denied
+- **WHEN** the `pi` provider profile is selected
+- **THEN** only the 35 approved fixed HTTPS:443 provider hosts recorded in `agent/policies/default.json` are reachable
+- **AND** unapproved domains, update/telemetry hosts, and private or loopback addresses remain denied
 
 #### Scenario: Gateway profile inventory
-
-- **WHEN** `opencode-zen` is selected
-- **THEN** exactly its measured, dated host list is reachable on 443
-- **AND** `generativelanguage.googleapis.com` and the other providers are denied
+- **WHEN** `agent/policies/default.json` is validated
+- **THEN** its `pi` profile lists the exact confirmed HTTPS:443 host inventory, records the pinned Pi version and source date, and matches `agent/profile.json` and `docs/providers.md`
 
 #### Scenario: Profile inventory is dated
-
-- **WHEN** a profile is shipped
-- **THEN** the policy records the Pi version, the source documentation date and the measured hosts
+- **WHEN** the `pi` profile is shipped
+- **THEN** the policy records the pinned Pi version, the source documentation date, and the confirmed hosts
 
 #### Scenario: Credential follows the profile
-
-- **WHEN** a provider session uses `openrouter-api` and the host sets `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY` and `GOOGLE_API_KEY`
-- **THEN** only `OPENROUTER_API_KEY` among them is passed to the container, by name
-- **AND** offline sessions receive no provider credential from the wrapper
-
-#### Scenario: Gemini keys are not forwarded
-
-- **WHEN** a provider session uses `opencode-zen` and the host sets `OPENCODE_API_KEY`, `GEMINI_API_KEY` and `GOOGLE_API_KEY`
-- **THEN** only `OPENCODE_API_KEY` among them is passed to the container, by name
+- **WHEN** a provider session runs with the `pi` profile
+- **THEN** credentials stored by Pi's interactive `/login` in `~/.pi/agent/auth.json`, operator-listed variables in `HULL_QUARTZ_ENV_VARS`, and the variable set selected by `HULL_QUARTZ_PROVIDER` (when set) reach the container by name without exposing values in engine arguments
+- **AND** offline and mirror sessions receive no provider credential from the wrapper
 
 ### Requirement: Other upstreams need named profiles
 Subscription and OAuth logins (Claude Pro/Max, ChatGPT, GitHub Copilot and similar), cloud providers, custom base URLs, other gateways and local model servers SHALL need separately named, operator-approved profiles. Writable `~/.pi` settings, models and auth files, available keys and extensions SHALL NOT add hosts.

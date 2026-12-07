@@ -673,53 +673,28 @@ After setup activates a release and finishes re-verification while a host sandbo
 - **THEN** setup displays no toolchain restore prompt
 
 ### Requirement: Basic setup questions and defaults
-Basic setup SHALL select provider networking, offer its enabled provider choice and require a verified launch service. It SHALL set the compatible `HULL_QUARTZ_YOLO` value, which has no effect on Pi tool approvals, prompt for memory, CPU and process budgets, and use the CA trust choice captured by the desktop entry when available.
+Basic setup SHALL select provider networking with the single `pi` profile (without prompting to choose among multiple providers) and require a verified launch service. It SHALL set the compatible `HULL_QUARTZ_YOLO` value, which has no effect on Pi tool approvals, prompt for memory, CPU and process budgets, offer interactive sign-in inside Pi via `login_args: []`, and use the CA trust choice captured by the desktop entry when available.
 
 #### Scenario: Basic setup with no saved settings
-- **WHEN** a first-time user explicitly chooses `anthropic` and accepts the basic budget defaults on an eligible engine
-- **THEN** the managed installation selects `anthropic-api`, shared state and the 6 GiB, 4 CPU and 1024 task defaults
-- **AND** it preserves the credential-pending status when the selected provider's API key is absent
+- **WHEN** a first-time user runs basic setup and accepts the basic budget defaults on an eligible engine
+- **THEN** the managed installation selects the `pi` profile, shared state, and the 6 GiB, 4 CPU, and 1024 task defaults without asking a provider-selection question
+- **AND** it offers optional interactive Pi sign-in (`/login`) or directs the user to authenticate interactively or via `HULL_QUARTZ_ENV_VARS` / `HULL_QUARTZ_PROVIDER`
 
 #### Scenario: Basic setup after an advanced run
-- **WHEN** basic setup reruns with a saved non-provider mode and a valid Pi authentication method
-- **THEN** setup selects provider networking, proposes that method as the default and applies compatible saved choices for settings omitted by the basic workflow
+- **WHEN** basic setup reruns with a saved non-provider mode
+- **THEN** setup selects provider networking with the `pi` profile and applies compatible saved choices for settings omitted by the basic workflow
 
 #### Scenario: No verified launch service
 - **WHEN** basic setup cannot verify a same-host rootless service
 - **THEN** it stops with guidance to resolve the service or choose unrestricted mode through advanced setup, before image preparation
 
-### Requirement: Provider selection in basic setup
-
-Basic setup SHALL ask for a provider method when the protected wrapper profile opts in and declares multiple methods. The choices SHALL come from that profile. Setup SHALL persist the chosen method on successful activation and use its protected policy profile. Setup SHALL request no credentials.
-
-#### Scenario: Explicit first selection
-- **WHEN** basic setup has a verified launch service, no compatible saved method, and an opted-in profile with multiple methods
-- **THEN** it lists the available methods and requires a valid explicit choice before preparing images
-- **AND** a blank or invalid answer does not select a method
-
-#### Scenario: Compatible preference on rerun or desktop recovery
-- **WHEN** a valid saved installation or recovered portable preference declares a compatible method
-- **THEN** the question offers that method as the default and lets the operator select another supported method
-
-#### Scenario: The selected method determines the protected provider profile
-- **WHEN** basic setup activates a release after the operator chooses a provider method
-- **THEN** setup records the method in the existing preferences, uses its protected policy for qualification and managed launches, and gives credential guidance for that method when applicable
-
-#### Scenario: Cancellation at the provider question
-- **WHEN** the operator cancels while choosing a method
-- **THEN** setup stops before preparing images or changing the active release or saved provider preference
+### Requirement: Single-profile provider resolution in basic setup
+Because `hull-quartz` declares a single `pi` authentication method with `prompt_for_provider: false`, basic setup SHALL select `pi` directly without displaying a provider-selection prompt. When setup reads saved installation or desktop preferences referencing a removed legacy method (`anthropic`, `openai`, `openrouter`, `opencode-zen`, or `gemini`), it SHALL warn and migrate the saved choice to `pi`.
 
 #### Scenario: The profile does not request a choice
-- **WHEN** the profile has not opted in or declares fewer than two methods
-- **THEN** basic setup uses its existing method resolution without a provider question
+- **WHEN** `hull-quartz` runs basic setup with `prompt_for_provider: false` and the single `pi` method
+- **THEN** basic setup selects `pi` directly without displaying a provider-selection prompt
 
-#### Scenario: Choices for this wrapper
-- **WHEN** basic setup displays the enabled provider question
-- **THEN** it lists `anthropic`, `openai`, `openrouter` and `opencode-zen` in profile order, the same choices OpenCode offers
-- **AND** it does not offer `gemini`
-
-#### Scenario: A saved Gemini choice is rejected
-
-- **WHEN** setup finds installation or desktop preferences that saved the `gemini` method
-- **THEN** it stops with an invalid authentication choice error before any question or image preparation
-- **AND** the active release and the saved preferences stay unchanged, so the operator removes them to set up again
+#### Scenario: Legacy saved provider choice migrates on setup rerun
+- **WHEN** setup finds saved installation or desktop preferences referencing one of the removed legacy methods (`anthropic`, `openai`, `openrouter`, `opencode-zen`, or `gemini`)
+- **THEN** setup warns on stderr that the saved authentication choice is no longer available and migrates to `pi` cleanly without failing before setup prompts

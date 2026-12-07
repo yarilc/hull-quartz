@@ -208,18 +208,18 @@ class SetupWrapperTests(unittest.TestCase):
                        self.env, self.workspace, answers)
 
     def test_basic_pty_never_acknowledges_provider_after_failed_refresh(self):
-        # The saved release is unrestricted; basic setup still selects Pi's provider defaults.
+        # The saved release is unrestricted; basic setup still selects Pi's single pi profile.
         release = self.release()
         record = Path(self.value['installation']) / 'network-acknowledgements.json'
         for first in (True, False):
             with self.subTest(first=first):
-                answers = [(self.PROVIDER_QUESTION + ' [anthropic]', '')]
-                answers += self.BASIC_QUESTIONS
+                answers = list(self.BASIC_QUESTIONS)
                 code, output = self.basic_run(release, answers)
                 self.assertEqual(code, 19, output)
                 self.assertNotIn(self.PROVIDER_NOTICE, output)
-                self.assertIn('Remote inference uses the anthropic-api provider profile.', output)
-                for line in ('network: provider', 'auth: anthropic', 'Remote inference uses the anthropic-api provider profile.',
+                self.assertNotIn('Provider (', output)
+                self.assertIn('Remote inference uses the pi provider profile.', output)
+                for line in ('network: provider', 'auth: pi', 'Remote inference uses the pi provider profile.',
                              'yolo: True', 'config_dir: ' + str(self.home / CONFIG_HOME),
                              'memory_limit: 6g', 'cpu_limit: 4', 'pids_limit: 1024', 'trust_ca: False',
                              'Injected refresh failure after selecting a candidate'):
@@ -245,57 +245,50 @@ class SetupWrapperTests(unittest.TestCase):
         self.assertFalse(self.calls())
         self.assertEqual(list(self.home.iterdir()), [])
 
-    def test_basic_rerun_keeps_saved_opencode_zen_method(self):
-        self.value['auth'] = 'opencode-zen'
+    def test_basic_rerun_keeps_saved_pi_method(self):
+        self.value['auth'] = 'pi'
         release = self.release()
-        code, output = self.basic_run(release, [(self.PROVIDER_QUESTION + ' [opencode-zen]', ''),
-                                                       *self.BASIC_QUESTIONS])
+        code, output = self.basic_run(release, list(self.BASIC_QUESTIONS))
         self.assertEqual(code, 19, output)
-        for line in ('network: provider', 'auth: opencode-zen', 'Remote inference uses the opencode-zen provider profile.'):
+        for line in ('network: provider', 'auth: pi', 'Remote inference uses the pi provider profile.'):
             self.assertIn(line, output)
         self.assertNotIn('Authentication method', output)
+        self.assertNotIn('Provider (', output)
 
-    def test_saved_gemini_method_stops_setup_without_changes(self):
-        # Gemini is no longer a Pi method: saved preferences naming it are invalid, not migrated.
+    def test_saved_legacy_method_migrates_to_pi_on_setup_rerun(self):
+        # Legacy per-provider methods (such as gemini or opencode-zen) migrate cleanly to pi on setup rerun.
         with self.subTest(saved='installation'):
             release = self.release()
             settings = release / 'setup.json'
-            settings.write_text(json.dumps(json.loads(settings.read_text()) | {'network': 'provider',
-                                                                               'auth': 'gemini'}))
-            saved = settings.read_bytes()
-            current = (Path(self.value['installation']) / 'current').resolve(strict=True)
-            code, output = self.basic_run(release, [])
-            self.assertEqual(code, 1, output)
-            self.assertIn('Invalid network/authentication choice.', output)
-            for prompt in ('Provider (', self.PROVIDER_NOTICE, 'Agent memory limit'):
-                self.assertNotIn(prompt, output)
-            self.assertEqual(settings.read_bytes(), saved)
-            self.assertEqual((Path(self.value['installation']) / 'current').resolve(strict=True), current)
-            self.assertEqual(list(current.parent.iterdir()), [current])
+            settings.write_text(json.dumps(json.loads(settings.read_text()) | {'auth': 'gemini'}))
+            code, output = self.basic_run(release, list(self.BASIC_QUESTIONS))
+            self.assertEqual(code, 19, output)
+            self.assertIn("references removed auth method 'gemini'; resetting to 'pi'", output)
+            self.assertIn('Remote inference uses the pi provider profile.', output)
+            self.assertNotIn('Provider (', output)
         with self.subTest(saved='desktop'):
+            project = self.workspace / 'desktop-migration'
+            project.mkdir()
             host_root = self.base / 'hull'
             wrapper_data = host_root / PROFILE.name
             host_root.mkdir(mode=0o700)
             wrapper_data.mkdir(mode=0o700)
             preferences = wrapper_data / 'preferences.json'
             preferences.write_text(json.dumps({
-                'schema_version': 1, 'wrapper': PROFILE.name, 'network': 'provider', 'auth': 'gemini',
+                'schema_version': 1, 'wrapper': PROFILE.name, 'network': 'provider', 'auth': 'opencode-zen',
                 'state_mode': 'isolated', 'yolo': False, 'worktree': True, 'trust_ca': False,
                 'memory_limit': '8g', 'cpu_limit': '3', 'pids_limit': '1024', 'run_timeout': '30',
             }))
             preferences.chmod(0o600)
-            saved = preferences.read_bytes()
             env = self.env | {'WRAPPER_HOST_SANDBOX_DIR': str(host_root)}
             command = [sys.executable, '-I', '-c', HARNESS, str(ROOT), json.dumps({'op': 'basic'})]
-            code, output = pty_run(command, env, self.workspace, [])
-            self.assertEqual(code, 1, output)
-            self.assertIn('Invalid host preferences network/authentication choice', output)
-            for prompt in ('Provider (', self.PROVIDER_NOTICE, 'Agent memory limit'):
-                self.assertNotIn(prompt, output)
-            self.assertEqual(preferences.read_bytes(), saved)
-            self.assertFalse((self.home / '.local/lib' / PROFILE.name).exists())
+            code, output = pty_run(command, env, project, list(self.BASIC_QUESTIONS))
+            self.assertEqual(code, 0, output)
+            self.assertIn("references removed auth method 'opencode-zen'; resetting to 'pi'", output)
+            self.assertIn('Remote inference uses the pi provider profile.', output)
+            self.assertEqual(json.loads(preferences.read_text())['auth'], 'pi')
 
-    def test_podman_machine_basic_setup_restores_opencode_zen_preferences_and_keeps_them_on_failed_smoke(self):
+    def test_podman_machine_basic_setup_restores_pi_preferences_and_keeps_them_on_failed_smoke(self):
         installation = self.home / '.local/lib' / PROFILE.name
         project = self.workspace / 'worktree'
         project.mkdir()
@@ -305,7 +298,7 @@ class SetupWrapperTests(unittest.TestCase):
         wrapper_data.mkdir(mode=0o700)
         preferences = wrapper_data / 'preferences.json'
         preferences.write_text(json.dumps({
-            'schema_version': 1, 'wrapper': PROFILE.name, 'network': 'provider', 'auth': 'opencode-zen',
+            'schema_version': 1, 'wrapper': PROFILE.name, 'network': 'provider', 'auth': 'pi',
             'state_mode': 'isolated', 'yolo': False, 'worktree': True, 'trust_ca': False,
             'memory_limit': '8g', 'cpu_limit': '3', 'pids_limit': '1024', 'run_timeout': '30',
         }))
@@ -317,21 +310,19 @@ class SetupWrapperTests(unittest.TestCase):
         command = [sys.executable, '-I', '-c', HARNESS, str(ROOT)]
         request = {'op': 'basic', 'ca_bundle': str(bundle)}
 
-        code, output = pty_run(command + [json.dumps(request)], env, project,
-                               [(self.PROVIDER_QUESTION + ' [opencode-zen]', ''),
-                                *questions])
+        code, output = pty_run(command + [json.dumps(request)], env, project, list(questions))
         self.assertEqual(code, 0, output)
-        for line in ('Loaded portable wrapper preferences', 'Remote inference uses the opencode-zen provider profile.',
+        for line in ('Loaded portable wrapper preferences', 'Remote inference uses the pi provider profile.',
                      'Host CA trust (from Podman Machine setup): enabled.',
                      'enforced agent budgets: cpu, memory, pids', 'Sandbox: ready'):
             self.assertIn(line, output)
-        for prompt in ('Authentication method', 'Trust a host CA bundle?', 'CA bundle file'):
+        for prompt in ('Authentication method', 'Provider (', 'Trust a host CA bundle?', 'CA bundle file'):
             self.assertNotIn(prompt, output)
         current = (installation / 'current').resolve(strict=True)
         setup_json = current / 'setup.json'
         settings = setup_json.read_bytes()
         value = json.loads(settings)
-        self.assertEqual((value['network'], value['auth']), ('provider', 'opencode-zen'))
+        self.assertEqual((value['network'], value['auth']), ('provider', 'pi'))
         self.assertEqual(value['state_dir'], str(wrapper_data / 'state'))
         self.assertTrue(value['worktree'])
         self.assertTrue(value['yolo'])
@@ -339,18 +330,17 @@ class SetupWrapperTests(unittest.TestCase):
         self.assertEqual((value['memory_limit'], value['cpu_limit'], value['pids_limit']), ('6g', '4', '1024'))
         self.assertEqual((value['trust_ca'], value['ca_bundle']), (True, str(bundle)))
         saved = preferences.read_bytes()
-        self.assertEqual(json.loads(saved)['auth'], 'opencode-zen')
+        self.assertEqual(json.loads(saved)['auth'], 'pi')
         self.assertNotIn('ca_bundle', json.loads(saved))
         releases = set(current.parent.iterdir())
         record = installation / 'network-acknowledgements.json'
         self.assertFalse(record.exists())
 
-        changed_budgets = [(self.PROVIDER_QUESTION + ' [opencode-zen]', 'openai'),
-                           ('Agent memory limit', '7g'), ('Agent CPU limit', '1'), ('Agent process limit', '256')]
+        changed_budgets = [('Agent memory limit', '7g'), ('Agent CPU limit', '1'), ('Agent process limit', '256')]
         code, output = pty_run(command + [json.dumps(request | {'fail_smoke': True})],
                                env, project, changed_budgets)
         self.assertEqual(code, 1, output)
-        for line in ('Remote inference uses the openai-api provider profile.', 'memory_limit: 7g', 'cpu_limit: 1', 'pids_limit: 256', 'synthetic candidate smoke failure'):
+        for line in ('Remote inference uses the pi provider profile.', 'memory_limit: 7g', 'cpu_limit: 1', 'pids_limit: 256', 'synthetic candidate smoke failure'):
             self.assertIn(line, output)
         self.assertNotIn(self.PROVIDER_NOTICE, output)
         self.assertEqual((installation / 'current').resolve(strict=True), current)
@@ -358,30 +348,20 @@ class SetupWrapperTests(unittest.TestCase):
         self.assertEqual(setup_json.read_bytes(), settings)
         self.assertEqual(preferences.read_bytes(), saved)
 
-    def test_basic_provider_selection_requires_a_first_choice(self):
+    def test_basic_selects_single_pi_profile_without_provider_prompt(self):
         command = [sys.executable, '-I', '-c', HARNESS, str(ROOT), json.dumps({'op': 'basic'})]
-        methods = (
-            ('anthropic', 'anthropic-api', 'ANTHROPIC_API_KEY'),
-            ('openai', 'openai-api', 'OPENAI_API_KEY'),
-            ('openrouter', 'openrouter-api', 'OPENROUTER_API_KEY'),
-            ('opencode-zen', 'opencode-zen', 'OPENCODE_API_KEY'),
-        )
-        question = 'Provider (anthropic, openai, openrouter, opencode-zen) []'
-        for method, policy, credential in methods:
-            with self.subTest(method=method):
-                home = self.base / method
-                home.mkdir(mode=0o700)
-                install = home / '.local/lib' / PROFILE.name
-                code, output = pty_run(command, self.env | {'HOME': str(home)}, self.workspace,
-                                       [(question, ''), (question, 'invalid-provider'), (question, method),
-                                        *self.BASIC_QUESTIONS])
-                self.assertEqual(code, 0, output)
-                self.assertEqual(output.count('Choose one of:'), 2)
-                self.assertIn('Remote inference uses the ' + policy + ' provider profile.', output)
-                self.assertIn('Authentication pending. Supply ' + credential, output)
-                saved = json.loads((install / 'current/setup.json').read_text())
-                self.assertEqual((saved['auth'], saved['memory_limit'], saved['cpu_limit'], saved['pids_limit']),
-                                 (method, '6g', '4', '1024'))
+        home = self.base / 'pi-basic'
+        home.mkdir(mode=0o700)
+        install = home / '.local/lib' / PROFILE.name
+        code, output = pty_run(command, self.env | {'HOME': str(home)}, self.workspace,
+                               list(self.BASIC_QUESTIONS))
+        self.assertEqual(code, 0, output)
+        self.assertNotIn('Provider (', output)
+        self.assertIn('Remote inference uses the pi provider profile.', output)
+        self.assertIn('Next authentication action:', output)
+        saved = json.loads((install / 'current/setup.json').read_text())
+        self.assertEqual((saved['auth'], saved['memory_limit'], saved['cpu_limit'], saved['pids_limit']),
+                         ('pi', '6g', '4', '1024'))
 
     def test_pty_questionnaire_before_invalid_provider_runtime_and_missing_image(self):
         env = self.env | {name('NETWORK'): 'provider', 'SETUP_TEST_MISSING': '1',

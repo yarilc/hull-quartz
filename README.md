@@ -93,10 +93,7 @@ Restricted modes never fall back to `unrestricted` automatically.
 
 | Method | How to authenticate | Allowed hosts |
 | --- | --- | --- |
-| `anthropic` | export `ANTHROPIC_API_KEY` (Windows: `$env:ANTHROPIC_API_KEY`) | `api.anthropic.com` |
-| `openai` | export `OPENAI_API_KEY` (Windows: `$env:OPENAI_API_KEY`) | `api.openai.com` |
-| `openrouter` | export `OPENROUTER_API_KEY` (Windows: `$env:OPENROUTER_API_KEY`) | `openrouter.ai` |
-| `opencode-zen` | export `OPENCODE_API_KEY` (Windows: `$env:OPENCODE_API_KEY`) | `opencode.ai` |
+| `pi` | interactive sign-in inside the session | `ai-gateway.vercel.sh`, `api.ant-ling.com`, `api.anthropic.com`, `api.cerebras.ai`, `api.cloudflare.com`, `api.deepseek.com`, `api.fireworks.ai`, `api.groq.com`, `api.kimi.com`, `api.meta.ai`, `api.minimax.io`, `api.minimaxi.com`, `api.mistral.ai`, `api.moonshot.ai`, `api.moonshot.cn`, `api.openai.com`, `api.together.ai`, `api.typesafe.ai`, `api.x.ai`, `api.xiaomimimo.com`, `api.z.ai`, `gateway.ai.cloudflare.com`, `generativelanguage.googleapis.com`, `inference.baseten.co`, `integrate.api.nvidia.com`, `open.bigmodel.cn`, `opencode.ai`, `openrouter.ai`, `radius.pi.dev`, `router.huggingface.co`, `token-plan-ams.xiaomimimo.com`, `token-plan-cn.xiaomimimo.com`, `token-plan-sgp.xiaomimimo.com`, `token-plan.maas.qianwenaiapi.com`, `token-plan.maas.qwencloudapi.com` |
 
 Remote inference sends prompts and selected context to the configured provider. Offline and mirror modes cannot reach a hosted model. See the [network contract](docs/network-contract.md#remote-inference-and-data-confidentiality).
 
@@ -106,6 +103,22 @@ Pi runs tools without approval prompts. `HULL_QUARTZ_YOLO` is accepted for
 compatibility and has no effect on tool approval. Project trust controls
 whether Pi loads project resources. Use `--approve` for one run or `/trust`
 in Pi to save the decision.
+
+Provider and unrestricted sessions can forward one provider's API-key variables
+by name with `HULL_QUARTZ_PROVIDER` (default `none`; `OPENAI_BASE_URL` and
+`AZURE_OPENAI_BASE_URL` are forwarded only in `unrestricted` mode, and
+`offline`/`mirror` modes forward no provider variable). See
+[docs/providers.md](docs/providers.md) for the complete list of all 38 built-in
+Pi providers (35 HTTPS hosts) enabled by the unified `pi` profile and their
+credential variables. You can also store credentials for any supported provider
+with `/login` inside Pi (saved in `~/.pi/agent/auth.json`) or forward variables
+explicitly with `HULL_QUARTZ_ENV_VARS`.
+
+Managed restricted sessions use the single `pi` profile (38 fixed-host HTTPS
+providers across 35 hosts; see [docs/providers.md](docs/providers.md)). Desktop
+launchers (`hull-quartz.sh` on macOS and `hull-quartz.ps1` on Windows) also
+forward variables listed in `native.forwarded_env` under the shared blocklist;
+list any additional variables in `HULL_QUARTZ_ENV_VARS`.
 
 On Linux, Pi reads `~/.pi` and `~/.agents` in shared mode. On desktop
 Podman Machines the shared defaults are `hull-quartz/config` and

@@ -1,24 +1,58 @@
 {
   "schema_version": 1,
-  "revision": "pi-2026-12-05-v1",
-  "source_date": "2026-12-05",
+  "revision": "pi-2026-12-07-v2",
+  "source_date": "2026-12-07",
   "sources": [
-    "https://github.com/earendil-works/pi-coding-agent/blob/main/docs/providers.md",
-    "https://opencode.ai/docs/zen"
+    "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/providers.md",
+    "https://github.com/earendil-works/pi/blob/v1.5.2/packages/ai/src/env-api-keys.ts",
+    "https://github.com/earendil-works/pi/tree/main/packages/ai/catalog/providers"
   ],
   "tested": {
-    "cli": "1.5.2 (version query, static endpoint inventory and logging-proxy runs on 2026-11-18; opencode-zen not yet measured)",
+    "cli": "1.5.2 (version query, static endpoint inventory against earendil-works/pi v1.5.2 and main catalog on 2026-12-07)",
     "node": "22 (image base)",
-    "authentication": "unverified: operator API-key requests for the four profiles not yet run"
+    "authentication": "unverified: operator API-key requests across the 35 fixed provider hosts pending operator verification"
   },
   "profiles": {
-    "anthropic-api": {"authentication": "anthropic", "disable_optional_traffic": true,
-      "destinations": [{"host": "api.anthropic.com", "port": 443}]},
-    "openai-api": {"authentication": "openai", "disable_optional_traffic": true,
-      "destinations": [{"host": "api.openai.com", "port": 443}]},
-    "openrouter-api": {"authentication": "openrouter", "disable_optional_traffic": true,
-      "destinations": [{"host": "openrouter.ai", "port": 443}]},
-    "opencode-zen": {"authentication": "opencode-zen", "disable_optional_traffic": true,
-      "destinations": [{"host": "opencode.ai", "port": 443}]}
+    "pi": {
+      "authentication": "pi",
+      "disable_optional_traffic": true,
+      "destinations": [
+        {"host": "ai-gateway.vercel.sh", "port": 443},
+        {"host": "api.ant-ling.com", "port": 443},
+        {"host": "api.anthropic.com", "port": 443},
+        {"host": "api.cerebras.ai", "port": 443},
+        {"host": "api.cloudflare.com", "port": 443},
+        {"host": "api.deepseek.com", "port": 443},
+        {"host": "api.fireworks.ai", "port": 443},
+        {"host": "api.groq.com", "port": 443},
+        {"host": "api.kimi.com", "port": 443},
+        {"host": "api.meta.ai", "port": 443},
+        {"host": "api.minimax.io", "port": 443},
+        {"host": "api.minimaxi.com", "port": 443},
+        {"host": "api.mistral.ai", "port": 443},
+        {"host": "api.moonshot.ai", "port": 443},
+        {"host": "api.moonshot.cn", "port": 443},
+        {"host": "api.openai.com", "port": 443},
+        {"host": "api.together.ai", "port": 443},
+        {"host": "api.typesafe.ai", "port": 443},
+        {"host": "api.x.ai", "port": 443},
+        {"host": "api.xiaomimimo.com", "port": 443},
+        {"host": "api.z.ai", "port": 443},
+        {"host": "gateway.ai.cloudflare.com", "port": 443},
+        {"host": "generativelanguage.googleapis.com", "port": 443},
+        {"host": "inference.baseten.co", "port": 443},
+        {"host": "integrate.api.nvidia.com", "port": 443},
+        {"host": "open.bigmodel.cn", "port": 443},
+        {"host": "opencode.ai", "port": 443},
+        {"host": "openrouter.ai", "port": 443},
+        {"host": "radius.pi.dev", "port": 443},
+        {"host": "router.huggingface.co", "port": 443},
+        {"host": "token-plan-ams.xiaomimimo.com", "port": 443},
+        {"host": "token-plan-cn.xiaomimimo.com", "port": 443},
+        {"host": "token-plan-sgp.xiaomimimo.com", "port": 443},
+        {"host": "token-plan.maas.qianwenaiapi.com", "port": 443},
+        {"host": "token-plan.maas.qwencloudapi.com", "port": 443}
+      ]
+    }
   }
 }

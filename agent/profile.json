@@ -24,33 +24,73 @@
     "config_home": ".pi",
     "shared_dirs": [".agents"],
     "private_shared_dirs": true,
-    "protected_env": ["PI_", "ANTHROPIC_", "OPENAI_", "GEMINI_", "OPENROUTER_", "OPENCODE_", "GOOGLE_API_KEY"]
+    "protected_env": [
+      "PI_", "ANTHROPIC_", "OPENAI_", "OPENROUTER_", "OPENCODE_", "GEMINI_", "GOOGLE_",
+      "GCLOUD_PROJECT", "AWS_", "AZURE_", "CLOUDFLARE_", "QWEN_TOKEN_PLAN_", "XIAOMI_",
+      "ZAI_", "MINIMAX_",
+      "ANT_LING_API_KEY", "DEEPSEEK_API_KEY", "NVIDIA_API_KEY", "MISTRAL_API_KEY",
+      "GROQ_API_KEY", "CEREBRAS_API_KEY", "XAI_API_KEY", "AI_GATEWAY_API_KEY",
+      "RADIUS_API_KEY", "TYPESAFE_API_KEY", "HF_TOKEN", "FIREWORKS_API_KEY",
+      "TOGETHER_API_KEY", "BASETEN_API_KEY", "KIMI_API_KEY", "META_API_KEY",
+      "MOONSHOT_API_KEY", "COPILOT_GITHUB_TOKEN"
+    ],
+    "forwarded_env": [
+      "PI_", "ANTHROPIC_API_KEY", "ANTHROPIC_OAUTH_TOKEN", "ANTHROPIC_AUTH_TOKEN",
+      "ANT_LING_API_KEY", "OPENAI_API_KEY", "DEEPSEEK_API_KEY", "NVIDIA_API_KEY",
+      "GEMINI_API_KEY", "MISTRAL_API_KEY", "GROQ_API_KEY", "CEREBRAS_API_KEY",
+      "XAI_API_KEY", "OPENROUTER_API_KEY", "AI_GATEWAY_API_KEY", "ZAI_API_KEY",
+      "ZAI_CODING_CN_API_KEY", "OPENCODE_API_KEY", "RADIUS_API_KEY", "TYPESAFE_API_KEY",
+      "HF_TOKEN", "FIREWORKS_API_KEY", "TOGETHER_API_KEY", "BASETEN_API_KEY",
+      "KIMI_API_KEY", "META_API_KEY", "MINIMAX_API_KEY", "MINIMAX_CN_API_KEY",
+      "MOONSHOT_API_KEY", "QWEN_TOKEN_PLAN_", "XIAOMI_API_KEY",
+      "XIAOMI_TOKEN_PLAN_CN_API_KEY", "XIAOMI_TOKEN_PLAN_AMS_API_KEY",
+      "XIAOMI_TOKEN_PLAN_SGP_API_KEY", "CLOUDFLARE_API_KEY",
+      "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_GATEWAY_ID"
+    ]
   },
-  "prompt_for_provider": true,
+  "prompt_for_provider": false,
   "auth": {
-    "anthropic": {
-      "description": "uses an Anthropic API key supplied at launch",
-      "policy_profile": "anthropic-api",
-      "hosts": ["api.anthropic.com"],
-      "credential_env": "ANTHROPIC_API_KEY"
-    },
-    "openai": {
-      "description": "uses an OpenAI API key supplied at launch",
-      "policy_profile": "openai-api",
-      "hosts": ["api.openai.com"],
-      "credential_env": "OPENAI_API_KEY"
-    },
-    "openrouter": {
-      "description": "uses an OpenRouter API key supplied at launch",
-      "policy_profile": "openrouter-api",
-      "hosts": ["openrouter.ai"],
-      "credential_env": "OPENROUTER_API_KEY"
-    },
-    "opencode-zen": {
-      "description": "uses an OpenCode Zen API key supplied at launch",
-      "policy_profile": "opencode-zen",
-      "hosts": ["opencode.ai"],
-      "credential_env": "OPENCODE_API_KEY"
+    "pi": {
+      "description": "includes all 38 fixed-host HTTPS Pi providers (35 hosts) compatible with hull-quartz (see docs/providers.md)",
+      "policy_profile": "pi",
+      "login_args": [],
+      "hosts": [
+        "ai-gateway.vercel.sh",
+        "api.ant-ling.com",
+        "api.anthropic.com",
+        "api.cerebras.ai",
+        "api.cloudflare.com",
+        "api.deepseek.com",
+        "api.fireworks.ai",
+        "api.groq.com",
+        "api.kimi.com",
+        "api.meta.ai",
+        "api.minimax.io",
+        "api.minimaxi.com",
+        "api.mistral.ai",
+        "api.moonshot.ai",
+        "api.moonshot.cn",
+        "api.openai.com",
+        "api.together.ai",
+        "api.typesafe.ai",
+        "api.x.ai",
+        "api.xiaomimimo.com",
+        "api.z.ai",
+        "gateway.ai.cloudflare.com",
+        "generativelanguage.googleapis.com",
+        "inference.baseten.co",
+        "integrate.api.nvidia.com",
+        "open.bigmodel.cn",
+        "opencode.ai",
+        "openrouter.ai",
+        "radius.pi.dev",
+        "router.huggingface.co",
+        "token-plan-ams.xiaomimimo.com",
+        "token-plan-cn.xiaomimimo.com",
+        "token-plan-sgp.xiaomimimo.com",
+        "token-plan.maas.qianwenaiapi.com",
+        "token-plan.maas.qwencloudapi.com"
+      ]
     }
   }
 }

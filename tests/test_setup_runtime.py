@@ -114,14 +114,15 @@ class SetupRuntime(unittest.TestCase):
         answers += [('Refresh prepared images', 'no'), ('Apply this installation', 'yes')]
         return answers
 
-    def setup_run(self, mode, source=ROOT, login_prompt=True, ca=False, method='openrouter'):
+    def setup_run(self, mode, source=ROOT, login_prompt=True, ca=False, method='pi'):
         answers = self.answers(mode, ca=ca, method=method)
-        # API-key methods only: setup reports authentication pending without a login prompt.
+        if mode in ('provider', 'unrestricted') and login_prompt:
+            answers.append(('Run Pi pi sign-in now?', 'n'))
         return pty_run(['bash', str(source / 'hull-quartz.sh'), '--hull-advanced-setup'],
                        self.env, self.workspace, answers, timeout=180)
 
     def check_managed_provider_bootstrap(self, release, launch_env, ca_digest):
-        profile = REAL_PROFILE.policy_profile('opencode-zen')
+        profile = REAL_PROFILE.policy_profile('pi')
         api_env = launch_env | {REAL_PROFILE.env('NETWORK_PROFILE'): profile}
         report_dir = release / 'qualification'
         before = {path: path.read_bytes() for path in report_dir.glob('*.json')}
@@ -336,24 +337,24 @@ class SetupRuntime(unittest.TestCase):
         self.assertIn(VERSION, result.stdout)
         self.assertIn('network mode=mirror', result.stderr)
 
-    def test_provider_opencode_zen_transcript(self):
-        # Operator-style provider run with the opencode-zen method and no key set.
-        code, output = self.setup_run('provider', method='opencode-zen')
+    def test_provider_pi_transcript(self):
+        # Operator-style provider run with the unified pi method and no key set.
+        code, output = self.setup_run('provider', method='pi')
         self.assertEqual(code, 0, output)
-        for host in ('api.anthropic.com', 'api.openai.com', 'openrouter.ai', 'opencode.ai'):
+        for host in ('api.anthropic.com', 'api.openai.com', 'openrouter.ai', 'opencode.ai',
+                     'generativelanguage.googleapis.com'):
             self.assertIn(host, output)
         self.assertNotIn('Acknowledge that allowed provider hosts', output)
         self.assertIn('maintenance', output)
         self.assertIn('Sandbox: ready', output)
         self.assertIn('Authentication: pending', output)
-        self.assertIn('OPENCODE_API_KEY', output)
-        self.assertNotIn('generativelanguage.googleapis.com', output)
+        self.assertIn('Next authentication action:', output)
         self.assertNotIn('HULL_QUARTZ_YOLO', output)
         release = (self.root / 'current').resolve()
         saved = json.loads((release / 'setup.json').read_text())
         self.tags.add(saved['image'])
         self.assertEqual(saved['network'], 'provider')
-        self.assertEqual(saved['auth'], 'opencode-zen')
+        self.assertEqual(saved['auth'], 'pi')
         result = subprocess.run([str(self.command), '--version'], cwd=self.workspace,
                                 env={'PATH': self.env['PATH'], 'HOME': self.env['HOME']},
                                 stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)

@@ -61,7 +61,7 @@ Intentional differences are limited to per-agent files:
 | File | Pi value or behavior |
 | --- | --- |
 | `agent/profile.json` | Identity: `hull-quartz`, prefix `HULL_QUARTZ`, labels `io.hull-quartz.*`. Images: `localhost/hull-quartz`, `localhost/hull-quartz-egress`, `localhost/hull-quartz-guard-toolchain`. Runtime: home `/hull-home`, command `pi`. State: configuration `.pi` with override `HULL_QUARTZ_CONFIG_DIR`, shared `.agents`. Approval variable `HULL_QUARTZ_YOLO` (validated; a notice when enabled, because Pi has no approval layer). Four API-key methods. Installation file `.version` (`install.files`) |
-| `agent/policies/default.json` | `anthropic-api`, `openai-api`, `openrouter-api` and `opencode-zen`, revision `pi-2026-12-05-v1` |
+| `agent/policies/default.json` | Single `pi` profile (35 fixed HTTPS:443 hosts / 38 built-in Pi providers), revision `pi-2026-12-07-v2` |
 | `hull-quartz.sh` | The thin entry script, identical to the reference's apart from the wrapper name |
 | `agent/launcher.sh` | Pi's data for the shared core: `AGENT_EXEC=/usr/local/bin/pi`, `.version` as an installed build input, one credential per policy profile, protected `PI_OFFLINE=1`, `PI_SKIP_VERSION_CHECK=1` and `PI_TELEMETRY=0` in restricted sessions; hooks for the gitconfig opt-in, the npm cache tmpfs, `PI_VERSION`, the `HULL_QUARTZ_YOLO` notice and the help |
 | `Containerfile`, `.containerignore` | Pi image copies `network/relay.py`, `network/mux.py` and `network/revisions.py`. The staleness hash covers all three. |
@@ -109,22 +109,14 @@ Restricted launches follow the shared launcher core order:
 
 ## Provider profiles
 
-| Profile | Destination | Key | Status |
+| Profile | Destinations | Authentication | Status |
 | --- | --- | --- | --- |
-| `anthropic-api` | `api.anthropic.com:443` | `ANTHROPIC_API_KEY` | Measured on 1.5.2 with a dummy key |
-| `openai-api` | `api.openai.com:443` | `OPENAI_API_KEY` | Measured on 1.5.2 with a dummy key |
-| `openrouter-api` | `openrouter.ai:443` | `OPENROUTER_API_KEY` | Measured on 1.5.2 with a dummy key |
-| `opencode-zen` | `opencode.ai:443` | `OPENCODE_API_KEY` | Host from the OpenCode Zen documentation and OpenCode's measured profile; not yet measured on Pi 1.5.2 |
+| `pi` | 35 verified fixed HTTPS:443 hosts covering 38 built-in Pi providers (see [docs/providers.md](providers.md)) | Interactive `/login` (`~/.pi/agent/auth.json`), `HULL_QUARTZ_ENV_VARS`, or `HULL_QUARTZ_PROVIDER` | Inventory confirmed against `earendil-works/pi` `v1.5.2` and `main` on 2026-12-07; per-provider live API-key calls pending operator verification |
 
-Pi offers the same four methods as OpenCode. Gemini has no profile: no
-session reaches `generativelanguage.googleapis.com`, and provider sessions never
-receive `GEMINI_API_KEY` or `GOOGLE_API_KEY`.
+> **Security trade-off:** The unified `pi` profile trades single-vendor egress isolation for multi-provider flexibility across Pi's built-in fixed-host catalog. Operators who need single-host isolation can pass a narrower custom policy via `HULL_QUARTZ_NETWORK_POLICY` and `HULL_QUARTZ_NETWORK_PROFILE`.
 
-In provider mode the profile selects the only forwarded key. Provider keys are
-forwarded automatically only in provider mode. Explicit forwarding by name is
-available in mirror and unrestricted sessions.
-Subscription and browser-callback logins, cloud providers, gateways other than
-OpenCode Zen, custom base URLs and local model servers have no profile.
+Because `pi` declares no fixed `credential_env`, no provider API key is reserved by another profile. In `provider` and `unrestricted` modes, `HULL_QUARTZ_PROVIDER` optionally forwards one provider's variable set by name (`OPENAI_BASE_URL` and `AZURE_OPENAI_BASE_URL` are forwarded only in `unrestricted` mode), and `HULL_QUARTZ_ENV_VARS` can forward any needed variables explicitly. `offline` and `mirror` modes forward no provider variable.
+Dynamic-host cloud providers (Amazon Bedrock, Azure OpenAI, Google Vertex AI), subscription/OAuth-only providers (GitHub Copilot, OpenAI Codex, browser-callback logins), custom base URLs, and local model servers are outside the base `pi` profile (see [docs/providers.md](providers.md)).
 
 Restricted sessions set `PI_OFFLINE=1`, `PI_SKIP_VERSION_CHECK=1` and
 `PI_TELEMETRY=0` after forwarding. On Pi 1.5.2, these suppressed startup

@@ -1801,3 +1801,27 @@ and the session has no network.
 - After the push, GitHub starts no workflow run for the new commit: pending.
 - Open Dependabot pull requests closed, and Dependabot alerts and security
   updates kept or turned off in the repository settings: pending (operator).
+
+## Unified Pi provider profile (`unify-pi-provider-profile`): 2026-12-07
+
+Replaced the four separate Pi provider profiles (`anthropic-api`, `openai-api`, `openrouter-api`, `opencode-zen`) with a single unified `pi` profile (`agent/policies/default.json` revision `pi-2026-12-07-v2`, `login_args: []`, `prompt_for_provider: false`, no fixed `credential_env`) covering all 38 built-in fixed-host HTTPS:443 Pi providers across 35 unique hosts (verified directly against `earendil-works/pi` `v1.5.2` and `main`: `packages/coding-agent/docs/providers.md`, `packages/ai/src/env-api-keys.ts`, `packages/ai/catalog/providers/*.ts`, `packages/ai/src/api/cloudflare.ts`, and `packages/ai/src/providers/radius-config.ts`). Added `HULL_QUARTZ_PROVIDER`, expanded `native.protected_env` (33 entries) and `native.forwarded_env` (37 entries), and published `docs/providers.md`. Zero shared `hull-core` files or `.version` (`1.5.2`) were modified.
+
+| Check | Result |
+| --- | --- |
+| `python3 -B -c "import network.agent_profile as ap; ..."` & `network.policy.load(...)` | Passed (`auth=['pi']`, 35 hosts, `login_args=[]`, `protected_env=33`, `forwarded_env=37`, policy valid) |
+| `python3 -B -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile tests.test_network_policy` | Passed: 68 tests (66 passed, 2 skipped for native protected ancestors, 0 failures) |
+| `podman run --rm --network=none ... 21dfb2320b56 ... unittest tests.test_wrapper tests.test_setup_wrapper` (Rocky Linux 9, uid 1000 `tester`, private `0700` `HULL_TEST_TMPDIR`) | Passed: 31 tests (31 passed, 0 failures, 0 errors); 0 leftover containers |
+| `python3 -m py_compile tests/test_network_runtime.py tests/test_setup_runtime.py tests/test_wrapper.py tests/test_setup_wrapper.py` | Passed (4/4 files) |
+| `bash -n hull-quartz.sh agent/launcher.sh` | Passed |
+| `python3 -I ../hull-core/tools/legacy-names.py .` | Passed (0 findings) |
+| `python3 -I ../hull-core/tools/render_docs.py --target . --tag hull-ref-5 --check` | Passed |
+| Host coverage check (`agent/policies/default.json` vs `docs/providers.md`) | Passed (all 35 hosts present) |
+| `git diff --check` | Passed |
+| `openspec validate unify-pi-provider-profile --strict` | Passed |
+| Operator live smoke test (Pi + OpenCode Go + Kimi K3 under the unified `pi` profile) | Passed (`opencode.ai:443` routed and verified live by operator on 2026-12-07) |
+| Live container runtime checks (`tests/test_network_runtime.py`, `tests/test_setup_runtime.py`), ShellCheck, PowerShell shim checks | Unavailable in sandbox (`localhost/hull-quartz:latest` and tool images not built in this engine) |
+
+### Follow-up after closure
+
+- Re-run `./hull-quartz.sh --hull-setup` on existing developer machines to migrate saved setups from the old per-provider profiles (`anthropic`, `openai`, `openrouter`, `opencode-zen`) to `pi`.
+- Rebuild `localhost/hull-quartz:latest` and run live containerized runtime/network checks (`tests/run-runtime.sh --network --setup`) plus `tools/shellcheck.sh .` and `tools/powershell.sh .` on a host with full container-build access.

@@ -5,6 +5,22 @@ compatibility and has no effect on tool approval. Project trust controls
 whether Pi loads project resources. Use `--approve` for one run or `/trust`
 in Pi to save the decision.
 
+Provider and unrestricted sessions can forward one provider's API-key variables
+by name with `HULL_QUARTZ_PROVIDER` (default `none`; `OPENAI_BASE_URL` and
+`AZURE_OPENAI_BASE_URL` are forwarded only in `unrestricted` mode, and
+`offline`/`mirror` modes forward no provider variable). See
+[docs/providers.md](docs/providers.md) for the complete list of all 38 built-in
+Pi providers (35 HTTPS hosts) enabled by the unified `pi` profile and their
+credential variables. You can also store credentials for any supported provider
+with `/login` inside Pi (saved in `~/.pi/agent/auth.json`) or forward variables
+explicitly with `HULL_QUARTZ_ENV_VARS`.
+
+Managed restricted sessions use the single `pi` profile (38 fixed-host HTTPS
+providers across 35 hosts; see [docs/providers.md](docs/providers.md)). Desktop
+launchers (`hull-quartz.sh` on macOS and `hull-quartz.ps1` on Windows) also
+forward variables listed in `native.forwarded_env` under the shared blocklist;
+list any additional variables in `HULL_QUARTZ_ENV_VARS`.
+
 On Linux, Pi reads `~/.pi` and `~/.agents` in shared mode. On desktop
 Podman Machines the shared defaults are `hull-quartz/config` and
 `shared/.agents` under the verified host sandbox root. Isolated mode uses
