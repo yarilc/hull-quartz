@@ -33,7 +33,7 @@ LIMIT_PROBE = ('for f in memory.max memory.high pids.max cpu.max cgroup.max.desc
                '[ -e /sys/fs/cgroup/$f ] || continue; v=$(cat /sys/fs/cgroup/$f); '
                'if { printf "%s\\n" "$v" > /sys/fs/cgroup/$f; } 2>/dev/null; then echo "limit=$f:writable"; '
                'else echo "limit=$f:denied"; fi; done')
-ENABLED = os.environ.get('PI_RUNTIME_TESTS') == '1'
+ENABLED = os.environ.get('HULL_RUNTIME_TESTS') == '1'
 
 
 def engine_budgets(env):
@@ -113,7 +113,7 @@ def terminal_shell(command, script, env, cwd, timeout=90):
         os.close(master)
 
 
-@unittest.skipUnless(ENABLED, 'set PI_RUNTIME_TESTS=1 for real rootless Podman checks')
+@unittest.skipUnless(ENABLED, 'set HULL_RUNTIME_TESTS=1 for real rootless Podman checks')
 class RuntimeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -682,7 +682,7 @@ echo toolchains-ok
         self.assertIn('omitted', result.stdout)
 
 
-@unittest.skipUnless(ENABLED, 'set PI_RUNTIME_TESTS=1 for real rootless Podman checks')
+@unittest.skipUnless(ENABLED, 'set HULL_RUNTIME_TESTS=1 for real rootless Podman checks')
 class SessionEngineTests(unittest.TestCase):
     """The session container engine on a real rootless engine (session-container-engine)."""
 

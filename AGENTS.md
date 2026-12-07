@@ -50,7 +50,7 @@ English. Communicate with the user in the language and style the user asks for.
   `test_windows_bootstrap.py`, `test_windows_enter.py`, `test_dependency_mirror.py`,
   `test_mirror_profiles.py`, `guard_terminal_probe.py`,
   `windows/shim_tests.ps1` and their fixtures) are copied unchanged from
-  `hull-core` at tag `hull-ref-2`. Never edit them here, and never
+  `hull-core` at tag `hull-ref-3`. Never edit them here, and never
   add a profile identifier (`hull-quartz`, `anthropic`, `openai`, `openrouter`,
   `opencode`) to them; fix a defect in `hull-core` first, then copy the
   files again and update `tests/test_reference_copy.py`.

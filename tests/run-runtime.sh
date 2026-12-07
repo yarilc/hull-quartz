@@ -9,7 +9,7 @@ info=$(podman info --format '{{.Host.Security.Rootless}} {{.Host.OS}}')
 podman image exists "$image" || { printf 'Build the Pi image first: HULL_QUARTZ_NETWORK=unrestricted HULL_QUARTZ_MAINTENANCE=1 HULL_QUARTZ_IMAGE=%s ./hull-quartz.sh --hull-build\n' "$image" >&2; exit 1; }
 # Mode selection: the default runs the unrestricted runtime suite.
 pattern=test_runtime.py
-selection_env=(--env PI_RUNTIME_TESTS=1 --env HULL_RUNTIME_TESTS=1)
+selection_env=(--env HULL_RUNTIME_TESTS=1 --env HULL_RUNTIME_TESTS=1)
 guard_environment=()
 project_mode=ro
 case "${1:-}" in
