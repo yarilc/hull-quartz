@@ -1,7 +1,7 @@
 # Interactive sandbox setup
 
 The durable contract is [container-setup](../openspec/specs/container-setup/spec.md).
-It is copied unchanged from `hull-core` at tag `hull-ref-10`
+It is copied unchanged from `hull-core` at tag `hull-ref-11`
 (`setup/`); Pi values come from `agent/profile.json`. The archived change
 `openspec/changes/archive/<date>-add-container-setup/` retains the design, tasks
 and delta specifications.
@@ -193,7 +193,7 @@ private `qualification/` directory. A failed or interrupted candidate keeps the
 previous release selected. Authentication remains a separate status.
 
 Existing managed restricted installations must rerun setup and approve the
-prepared image refresh for `hull-ref-10`. The current guard revision
+prepared image refresh for `hull-ref-11`. The current guard revision
 `abi3-seccomp-mux-v2` and mux protocol 2 require matching relay and proxy code.
 Manually prepared installations can invoke `--hull-qualify` after
 refreshing those components, with their explicit environment
