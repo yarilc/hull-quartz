@@ -8,7 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 for the wrapper script (distinct from the Pi Coding Agent version in `.version`).
 
-## [Unreleased]
+## [1.0.0] - 2026-12-07
+
+### Added
+
+- Product version file (`VERSION` at `1.0.0`, distinct from the Pi CLI version in `.version`) and `--hull-version` across Linux/WSL, macOS, and Windows.
+- Shared GitHub Actions CI (`ci.yml`) and release automation (`release.yml`) from `hull-core` tag `hull-ref-6`, with deterministic `.tar.gz`/`.zip` archives, `SHA256SUMS`, and build provenance attestations.
+- Updated base runtime image to `docker.io/library/node:22-bookworm-slim` (Node.js 22.23.5) with OpenSpec CLI `2.3.0`.
+- Standardized `LICENSE` copyright attribution.
 
 ### Changed
 
