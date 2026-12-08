@@ -9,7 +9,7 @@
 
 ## Quick Start
 
-Clone this repository **outside** your project directories, then follow your platform below. Managed restricted launches qualify automatically when needed, so the first launch after a reboot can take longer.
+Download and verify the latest release archive (`SHA256SUMS`) from GitHub Releases—or clone this repository—**outside** your project directories, then follow your platform below. Managed restricted launches qualify automatically when needed, so the first launch after a reboot can take longer.
 
 ### Linux / WSL
 
@@ -76,6 +76,7 @@ hull-quartz
 | Add or list dependency mirror profiles | `hull-quartz --hull-mirror add <profile.json>` / `list` |
 | Run basic setup or refresh after an update | `hull-quartz --hull-setup` (Windows: `.\hull-quartz.ps1 --hull-install`) |
 | Choose networking, paths and other setup options | `hull-quartz --hull-advanced-setup` |
+| Show the installed product version | `hull-quartz --hull-version` |
 | Show all options and environment variables | `hull-quartz --hull-help` |
 
 ## Network Modes
@@ -139,4 +140,4 @@ eligible absolute configuration path in shared mode.
 
 **Contracts & maintainers:** [Setup reference](docs/setup.md) · [Network contract](docs/network-contract.md) · [Validation record](docs/validation.md)
 
-Shared components and user guides adopted from `hull-core` `hull-ref-5`.
+Shared components and user guides adopted from `hull-core` `hull-ref-6`.
