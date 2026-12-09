@@ -109,7 +109,7 @@ class WrapperTests(unittest.TestCase):
     def test_help_documents_the_agent_variables_and_the_provider_hosts(self):
         # No Podman on PATH and no .version next to the entry script.
         install = self.base / 'help-install'
-        for name in ('hull-quartz.sh', 'launcher/core.sh', 'agent/launcher.sh'):
+        for name in ('hull-quartz.sh', 'launcher/core.sh', 'agent/launcher.sh', 'help/main.txt'):
             (install / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, install / name)
         result = subprocess.run(['/bin/bash', str(install / 'hull-quartz.sh'), '--hull-help'],

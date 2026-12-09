@@ -12,10 +12,11 @@ English. Communicate with the user in the language and style the user asks for.
   session container engine lifecycle, state validation, mounts, hardening and
   budgets, environment forwarding, naming and owned cleanup. `agent/launcher.sh`
   holds Pi's profile data for the core (checked against `agent/profile.json` by
-  `tests/test_alignment.py`) and five hooks: `agent_validate` (gitconfig opt-in,
+  `tests/test_alignment.py`) and four hooks: `agent_validate` (gitconfig opt-in,
   `HULL_QUARTZ_NPM_CACHE_SIZE`), `agent_mounts` (the `~/.npm` tmpfs, the read-only
-  gitconfig), `agent_build_args` (`PI_VERSION` from `.version`),
-  `agent_approval_bypass` (the `HULL_QUARTZ_YOLO` notice) and `agent_help`.
+  gitconfig), `agent_build_args` (`PI_VERSION` from `.version`) and
+  `agent_approval_bypass` (the `HULL_QUARTZ_YOLO` notice). Its help text is the
+  static `agent/help.txt`, rendered into `help/` by `tools/render_docs.py`.
 - `hull-quartz.ps1` is the thin Windows entry, identical in every wrapper
   under the wrapper's name: it runs the shared shim `launcher/windows/core.ps1`,
   which starts the managed installation inside a Podman machine's WSL
@@ -28,10 +29,10 @@ English. Communicate with the user in the language and style the user asks for.
   `HULL_QUARTZ_ENV_VARS`. `HULL_QUARTZ_NPM_CACHE_SIZE` carries the wrapper prefix,
   so it crosses without that list; never work around the forwarding rules here.
 - `Containerfile` and `.containerignore` define the Pi image (digest-pinned
-  base, common toolset with the Podman client, Pi from `.version`, pinned
-  OpenSpec) and its six-file build context, including `network/relay.py`,
-  `network/mux.py` and `network/revisions.py`. The Pi build hook adds the
-  revision module to the staleness hash.
+  base, common toolset with the Podman client, Pi from `.version`; OpenSpec
+  comes from the operator toolchain library) and its six-file build context,
+  including `network/relay.py`, `network/mux.py` and `network/revisions.py`.
+  The Pi build hook adds the revision module to the staleness hash.
 - `tests/test_image_pins.py` rejects floating image inputs and a `.version`
   that differs from the policy's `tested.cli`.
 - `agent/profile.json` and `agent/policies/default.json` hold every Pi-specific
@@ -48,9 +49,10 @@ English. Communicate with the user in the language and style the user asks for.
   `test_qualification.py`, `test_guard.py`, `test_session.py`,
   `test_network_feasibility.py`, `test_toolchains.py`, `test_engine.py`,
   `test_windows_bootstrap.py`, `test_windows_enter.py`, `test_dependency_mirror.py`,
-  `test_mirror_profiles.py`, `guard_terminal_probe.py`,
-  `windows/shim_tests.ps1` and their fixtures) are copied unchanged from
-  `hull-core` at tag `hull-ref-12`. Never edit them here, and never
+  `test_mirror_profiles.py`, `test_acl.py`, `test_netlog.py`,
+  `guard_terminal_probe.py`, `windows/shim_tests.ps1` and their fixtures)
+  are copied unchanged from
+  `hull-core` at tag `hull-ref-13`. Never edit them here, and never
   add a profile identifier (`hull-quartz`, `anthropic`, `openai`, `openrouter`,
   `opencode`) to them; fix a defect in `hull-core` first, then copy the
   files again and update `tests/test_reference_copy.py`.
@@ -67,6 +69,9 @@ English. Communicate with the user in the language and style the user asks for.
   Mirror and provider sessions snapshot approved profiles before startup.
   Workspace `.hull-mirrors.json` and default toolchain `registries` select
   names from that library. The shared relay and proxy carry the read-only requests.
+  The shared `setup/acl.py`, `setup/netlog.py` and `network/hull-fetch` add
+  operator-managed project ACLs, the session traffic log and its in-session
+  read helper; see `docs/mirrors.md`.
 - `README.md` documents setup, usage and security; `SECURITY.md`,
   `CONTRIBUTING.md` and `CHANGELOG.md` complement it.
 - `openspec/specs/` contains current behavior contracts; `openspec/changes/`
@@ -216,7 +221,7 @@ changes.
   `--privileged` or SELinux relabeling.
 - Validate `HULL_QUARTZ_MEMORY_LIMIT` (4g), `HULL_QUARTZ_CPU_LIMIT` (2),
   `HULL_QUARTZ_PIDS_LIMIT` (512) and `HULL_QUARTZ_RUN_TIMEOUT` before engine
-  queries with the hull-amber `hull-ref-12` rules; request each budget
+  queries with the hull-amber `hull-ref-13` rules; request each budget
   only when the engine delegates its cgroup v2 controller
   (`Host.CgroupControllers`), announce unenforced ones, never require host
   changes to delegate them, and start a session only when enforced budgets

@@ -89,7 +89,7 @@ In mirror-enabled modes, the launcher SHALL resolve installed default profiles a
 
 ### Requirement: Read-only requests on approved routes
 
-The trusted mirror SHALL accept only bodyless `GET` and `HEAD` requests on protocol routes under an active upstream's approved base or artifact prefixes. It SHALL generate upstream authority and framing from validated inputs, forward only approved read-related headers and omit all client credentials. It SHALL bound request and response processing and redact rejected input from diagnostics.
+The trusted mirror SHALL accept only bodyless `GET` and `HEAD` requests on protocol routes under an active upstream's approved base or artifact prefixes, or under an active project ACL `web` route. It SHALL generate upstream authority and framing from validated inputs, forward only approved read-related headers and omit all client credentials. It SHALL bound request and response processing and redact rejected input from diagnostics.
 
 #### Scenario: Approved dependency download
 
@@ -107,6 +107,11 @@ The trusted mirror SHALL accept only bodyless `GET` and `HEAD` requests on proto
 - **WHEN** upstream metadata or a redirect names another URL
 - **THEN** the mirror only permits subsequent requests for explicitly approved origins and protocol paths
 - **AND** it refuses redirects that leave the applicable protected policy
+
+#### Scenario: Project ACL route
+
+- **WHEN** a client requests a path under an active project ACL `web` route with a bodyless `GET` or `HEAD` and no query string
+- **THEN** the mirror applies the same header, credential and upstream verification rules as for dependency routes
 
 ### Requirement: Verified mirror upstream connections
 

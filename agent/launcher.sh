@@ -151,37 +151,3 @@ agent_approval_bypass() {
     printf '%s: HULL_QUARTZ_YOLO has no effect: Pi has no tool-approval layer and the container is the only boundary\n' \
         "$AGENT_NAME" >&2
 }
-
-agent_help() {
-    printf '  HULL_QUARTZ_YOLO       accepted (1, true or yes, case-insensitive; default:\n'
-    printf '                          disabled) but has no effect: Pi has no tool-approval\n'
-    printf '                          layer, so the container is the only boundary around\n'
-    printf "                          Pi's tools. Pi's --approve trusts project-local files;\n"
-    printf '                          it does not approve tools\n'
-    printf '  HULL_QUARTZ_PROVIDER   forward one provider'"'"'s API-key variables by name in\n'
-    printf '                          provider and unrestricted sessions: anthropic, ant-ling,\n'
-    printf '                          openai, deepseek, nvidia, google, mistral, groq,\n'
-    printf '                          cerebras, xai, openrouter, vercel-ai-gateway, zai,\n'
-    printf '                          zai-coding-cn, opencode, opencode-go, radius, typesafe,\n'
-    printf '                          huggingface, fireworks, together, baseten, kimi-coding,\n'
-    printf '                          meta, minimax, minimax-cn, moonshotai, moonshotai-cn,\n'
-    printf '                          qwen-token-plan, qwen-token-plan-cn,\n'
-    printf '                          qwen-token-plan-individual,\n'
-    printf '                          qwen-token-plan-individual-cn, xiaomi,\n'
-    printf '                          xiaomi-token-plan-cn, xiaomi-token-plan-ams,\n'
-    printf '                          xiaomi-token-plan-sgp, cloudflare-workers-ai,\n'
-    printf '                          cloudflare-ai-gateway, amazon-bedrock, azure,\n'
-    printf '                          google-vertex or none (default; OPENAI_BASE_URL and\n'
-    printf '                          AZURE_OPENAI_BASE_URL are forwarded only in unrestricted\n'
-    printf '                          mode; offline and mirror modes forward no provider variable)\n'
-    printf '  HULL_QUARTZ_GITCONFIG  exactly 1 mounts ~/.gitconfig read-only at\n'
-    printf '                          /hull-home/.gitconfig (default: not mounted; it may hold\n'
-    printf '                          credential helpers or tokens)\n'
-    printf '  HULL_QUARTZ_NPM_CACHE_SIZE       noexec tmpfs size of /hull-home/.npm (default: 256M)\n'
-    printf '\nProvider authentication: the unified pi profile covers 38 fixed-host HTTPS\n'
-    printf 'Pi providers across 35 hosts (see docs/providers.md). Store keys interactively\n'
-    printf 'with `/login` inside Pi, list variables in HULL_QUARTZ_ENV_VARS, or select one\n'
-    printf 'variable set with HULL_QUARTZ_PROVIDER.\n'
-    printf '\nRestricted sessions set PI_OFFLINE=1, PI_SKIP_VERSION_CHECK=1 and\n'
-    printf 'PI_TELEMETRY=0; forwarded variables and Pi settings cannot override them.\n'
-}

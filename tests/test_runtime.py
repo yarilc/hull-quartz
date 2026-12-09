@@ -355,10 +355,14 @@ NODE
 test "$HOME" = /hull-home
 test -d /hull-home/.pi && test -d /hull-home/.agents && test -d /hull-home/.npm
 grep -q ' /hull-home tmpfs ' /proc/mounts
-for tool in pi openspec podman bash bwrap bzip2 curl diff file find gawk git grep jq less nano patch ps python3 rg sed tar unzip xz zip; do
+for tool in pi podman bash bwrap bzip2 curl diff file find gawk git grep jq less nano patch ps python3 rg sed tar unzip xz zip; do
     command -v "$tool" >/dev/null || { echo "MISSING $tool"; exit 3; }
 done
-test "$(openspec --version)" = 2.0.0
+# OpenSpec is an operator toolchain, never part of the image.
+if command -v openspec >/dev/null; then
+    echo "Unexpected tool in the image: openspec" >&2
+    exit 3
+fi
 printf scratch > "$HOME/scratch"
 printf kept > "$HOME/.pi/home-sentinel"
 echo LAYOUT_OK
