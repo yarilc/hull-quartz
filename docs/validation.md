@@ -1,5 +1,33 @@
 # Validation evidence
 
+## Adoption of hull-ref-13 (2026-12-09)
+
+Copied from `hull-core` tag `hull-ref-13` (commit `48971b7`): `launcher/core.sh`, `launcher/macos/entry.py`, `launcher/windows/core.ps1`, `network/control.py`, `network/mirror.py`, `network/mirror_policy.py`, `network/proxy.py`, `network/qualification_records.py`, `network/session.py`, `setup/common.py`, `setup/launch.py`, `setup/mirrors.py`, `setup/toolchains.py`, `tests/fake_podman.py`, `tests/fixtures/agent/launcher.sh`, `tests/fixtures/agent/profile.json`, `tests/fixtures/shell-agent/launcher.sh`, `tests/fixtures/shell-agent/profile.json`, `tests/sandbox_profile.py`, `tests/test_alignment.py`, `tests/test_dependency_mirror.py`, `tests/test_launcher.py`, `tests/test_macos_launcher.py`, `tests/test_mirror_profiles.py`, `tests/test_network_policy.py`, `tests/test_release_packaging.py`, `tests/test_session.py`, `tests/test_setup.py`, `tests/test_tls_proxy.py`, `tests/test_toolchains.py`, `tests/windows/shim_tests.ps1`, `network/hull-fetch`, `setup/acl.py`, `setup/family-paths.json`, `setup/netlog.py`, `tests/fixtures/agent/help.txt`, `tests/fixtures/agent/help/acl.txt`, `tests/fixtures/agent/help/main.txt`, `tests/fixtures/agent/help/mirror.txt`, `tests/fixtures/agent/help/netlog.txt`, `tests/fixtures/agent/help/toolchain.txt`, `tests/fixtures/shell-agent/help.txt`, `tests/fixtures/shell-agent/help/acl.txt`, `tests/fixtures/shell-agent/help/main.txt`, `tests/fixtures/shell-agent/help/mirror.txt`, `tests/fixtures/shell-agent/help/netlog.txt`, `tests/fixtures/shell-agent/help/toolchain.txt`, `tests/test_acl.py`, `tests/test_netlog.py`.
+The `tests/test_reference_copy.py` manifest moved to the tag. The OpenSpec change was archived as `openspec/changes/archive/2026-12-09-adopt-hull-ref-13` (7 added, 12 modified requirements across seven capabilities).
+Checklist map: `tools/test-areas.json` sha256 `1eb6b04bd0d60a1f72a7dbbddc6e905662c040f3b5a92f2ec66002c7365dbbd4`.
+
+The `hull-core` record at tag `hull-ref-13` (commit `48971b7`) is the evidence for the shared fixture suites that use only the fixture profiles. The wrapper runs below cover the wrapper's own image, profile, help and tests; no shared fixture failure was attributed to this change.
+
+| Check | Result |
+| --- | --- |
+| `HULL_TEST_TMPDIR=<private directory> python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile` | Passed after a change-caused fix: 61 tests (60 passed, 1 skipped, 0 failed). The first run had 2 failures because the wrapper-owned identifier scan did not skip the new shared `setup/family-paths.json`; the exemption was added to `tests/test_reference_copy.py` and the rerun passed. |
+| `python3 -I ../hull-core/tools/legacy-names.py .` | Passed (0 findings), run before the archive synchronized the deltas. |
+| `python3 -I ../hull-core/tools/render_docs.py --target . --tag hull-ref-13 --check` | Passed after `agent/help.txt` was migrated and help/ was re-rendered. |
+| `git diff --check` | Passed. |
+| `bash -n hull-quartz.sh test-wrapper.sh test.sh tests/run-runtime.sh agent/launcher.sh network/hull-fetch` | Passed. |
+| `openspec validate adopt-hull-ref-13 --strict` | Passed (0 findings). |
+| `openspec archive adopt-hull-ref-13 --yes` | Passed: archived as `openspec/changes/archive/2026-12-09-adopt-hull-ref-13`. |
+| `openspec validate --specs --strict` | Pre-existing long-requirement warnings in 10 of 15 specs (strict exit 1, warnings only); no parse errors from this adoption's deltas. |
+| `HULL_TEST_TMPDIR=<private directory> python3 -m unittest tests.test_image_pins tests.test_wrapper tests.test_setup_wrapper tests.test_agent_profile` | 66 tests: 59 passed, 5 failures, 1 error, 1 skipped. Exported `main` baseline: the same 66 tests, 59 passed, 5 failures, 1 error, 1 skipped. All six failures/errors are `PermissionError: [Errno 1] Operation not permitted` opening `AF_UNIX` sockets in this session, not change-caused. Two change-caused failures were fixed: the synthetic help install now copies `help/main.txt`, and `tests/test_setup_wrapper.py` expects the rendered `Session options:` heading. |
+| Broad shared-module run (`test_acl`, `test_netlog`, `test_dependency_mirror`, `test_mirror_profiles`, `test_toolchains`, `test_launcher`, `test_session`, `test_setup`, `test_network_policy`, `test_tls_proxy`, `test_macos_launcher`) | Stopped at the operator's request after `tests.test_toolchains` hung in this session; no count is recorded. The four new shared modules also need `PYTHONPATH=tests` when loaded directly with `python3 -m unittest`. |
+| `bash tests/run-runtime.sh --setup-runtime`, `--qualification`, `--wrapper`, default, `--network` | Unavailable in the session (exit 1): each stopped with `Build the Pi image first: HULL_QUARTZ_NETWORK=unrestricted HULL_QUARTZ_MAINTENANCE=1 HULL_QUARTZ_IMAGE=localhost/hull-quartz:latest ./hull-quartz.sh --hull-build`. The wrapper images `localhost/hull-quartz:latest` and `localhost/hull-quartz-guard-toolchain:development` are absent from the sandbox engine and `podman` cannot pull from `localhost`; this is not a change-caused failure. |
+
+Follow-up after closure:
+
+- on WSL or the native Linux host, from hull-core: bash tools/adoption-run.sh /Volumes/SSD1/Workspace/sandboxes/hull-quartz hull-ref-12 hull-ref-13: pending
+- copy the Darwin dispatch from the reference Bash entry into the wrapper Bash entry, then verify setup and launch on Apple Silicon with rootless libkrun using the docs/macos.md checklist: pending
+- on a Windows host, from hull-core: .\tools\windows-validate.ps1 -Checkout <the Windows checkout>, on Windows PowerShell 5.1: pending
+
 ## Adoption of `hull-ref-12`: 2026-12-08
 
 Copied from `hull-core` tag `hull-ref-12` (commit `48fa126`): `network/qualify.py`, `tests/test_guard.py`, `tests/test_launcher.py`, `tests/test_qualification.py`, `tests/test_session.py`, `tests/test_setup.py`.

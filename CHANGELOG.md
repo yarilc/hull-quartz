@@ -8,6 +8,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 for the wrapper script (distinct from the Pi Coding Agent version in `.version`).
 
+## [Unreleased]
+
+### Added
+
+- Adopt `hull-ref-13`: operator-managed project egress ACLs (`--hull-acl`,
+  `hull-fetch`), the per-project traffic log (`--hull-netlog`), schema 3
+  toolchain recipes with persistent state and the toolchain `check` command.
+
+### Changed
+
+- **BREAKING** OpenSpec is no longer installed in the runtime image and the
+  session no longer shares the host's `~/.config/openspec`. Add the
+  `openspec-toolchain` toolchain and copy an existing configuration by hand if
+  needed; see the OpenSpec migration paragraph in `README.md` and
+  [toolchain state](docs/toolchains.md#toolchain-state).
+- The Pi-specific help text moved from the `agent_help` hook in
+  `agent/launcher.sh` to the static `agent/help.txt`, which is rendered into
+  `help/` with `tools/render_docs.py`.
+
 ## [1.0.0] - 2026-12-07
 
 ### Added

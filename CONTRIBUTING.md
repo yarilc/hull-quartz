@@ -42,7 +42,7 @@ bash tests/run-runtime.sh --guard      # guard fixtures (toolchain image require
 ```
 
 `launcher/`, `network/`, `setup/` and the shared tests are copied unchanged
-from `hull-core` (tag `hull-ref-12`); never edit them here. Fix a
+from `hull-core` (tag `hull-ref-13`); never edit them here. Fix a
 defect in `hull-core` first, then copy the files again and update the
 manifest in `tests/test_reference_copy.py`.
 
@@ -95,8 +95,8 @@ image.
 1. Run `./test-wrapper.sh` and `./test.sh`, plus lint and OpenSpec validation.
 2. Update `CHANGELOG.md` with your change under "Unreleased".
 3. If adding a new environment variable, update:
-   - `agent_help` in `agent/launcher.sh` (a Pi variable) or the core's help in
-     `hull-core` (a common variable)
+   - `agent/help.txt` (a Pi variable, rendered into `help/`) or the core's help
+     in `hull-core` (a common variable)
    - `README.md` environment variables table
    - `SECURITY.md` if security-relevant
 4. Open a PR against `main`.

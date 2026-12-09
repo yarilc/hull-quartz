@@ -1,0 +1,33 @@
+  HULL_QUARTZ_YOLO       accepted (1, true or yes, case-insensitive; default:
+                          disabled) but has no effect: Pi has no tool-approval
+                          layer, so the container is the only boundary around
+                          Pi's tools. Pi's --approve trusts project-local files;
+                          it does not approve tools
+  HULL_QUARTZ_PROVIDER   forward one provider's API-key variables by name in
+                          provider and unrestricted sessions: anthropic, ant-ling,
+                          openai, deepseek, nvidia, google, mistral, groq,
+                          cerebras, xai, openrouter, vercel-ai-gateway, zai,
+                          zai-coding-cn, opencode, opencode-go, radius, typesafe,
+                          huggingface, fireworks, together, baseten, kimi-coding,
+                          meta, minimax, minimax-cn, moonshotai, moonshotai-cn,
+                          qwen-token-plan, qwen-token-plan-cn,
+                          qwen-token-plan-individual,
+                          qwen-token-plan-individual-cn, xiaomi,
+                          xiaomi-token-plan-cn, xiaomi-token-plan-ams,
+                          xiaomi-token-plan-sgp, cloudflare-workers-ai,
+                          cloudflare-ai-gateway, amazon-bedrock, azure,
+                          google-vertex or none (default; OPENAI_BASE_URL and
+                          AZURE_OPENAI_BASE_URL are forwarded only in unrestricted
+                          mode; offline and mirror modes forward no provider variable)
+  HULL_QUARTZ_GITCONFIG  exactly 1 mounts ~/.gitconfig read-only at
+                          /hull-home/.gitconfig (default: not mounted; it may hold
+                          credential helpers or tokens)
+  HULL_QUARTZ_NPM_CACHE_SIZE       noexec tmpfs size of /hull-home/.npm (default: 256M)
+
+Provider authentication: the unified pi profile covers 38 fixed-host HTTPS
+Pi providers across 35 hosts (see docs/providers.md). Store keys interactively
+with `/login` inside Pi, list variables in HULL_QUARTZ_ENV_VARS, or select one
+variable set with HULL_QUARTZ_PROVIDER.
+
+Restricted sessions set PI_OFFLINE=1, PI_SKIP_VERSION_CHECK=1 and
+PI_TELEMETRY=0; forwarded variables and Pi settings cannot override them.

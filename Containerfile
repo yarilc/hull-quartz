@@ -12,12 +12,11 @@
 # Build arguments:
 #   PI_VERSION        Pi Coding Agent version (agent/launcher.sh passes the first
 #                     line of .version to every build)
-#   OPENSPEC_VERSION  pinned OpenSpec release
+# OpenSpec is not an image input: it comes from the operator toolchain library.
 
 FROM docker.io/library/node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
 
 ARG PI_VERSION
-ARG OPENSPEC_VERSION=2.3.0
 
 # Bash with pipefail for RUN commands (hadolint DL4006).
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
@@ -79,9 +78,7 @@ RUN --mount=type=secret,id=build-ca,required=false \
 RUN --mount=type=secret,id=build-ca,required=false \
     if [ -s /run/secrets/build-ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build-ca; fi \
     && npm install --global --omit=dev "@earendil-works/pi-coding-agent@${PI_VERSION}" \
-    && npm install --global --omit=dev --ignore-scripts "@fission-ai/openspec@${OPENSPEC_VERSION}" \
     && test "$(pi --version)" = "${PI_VERSION}" \
-    && test "$(openspec --version)" = "${OPENSPEC_VERSION}" \
     && rm -rf /root/.npm /root/.cache /hull-home \
     && mkdir -m 1777 /hull-home \
     && mkdir -p /workspace

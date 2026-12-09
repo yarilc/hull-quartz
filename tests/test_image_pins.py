@@ -10,7 +10,10 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = ('@earendil-works/pi-coding-agent', '@fission-ai/openspec')
+PACKAGES = ('@earendil-works/pi-coding-agent',)
+# OpenSpec is an operator toolchain, never an image input.
+OPENSPEC = ('@fission-ai/openspec', 'OPENSPEC_VERSION', 'openspec --version')
+PI_SPEC = '"@earendil-works/pi-coding-agent@${PI_VERSION}"'
 TOOLSET = ('bash', 'bubblewrap', 'bzip2', 'ca-certificates', 'coreutils', 'curl', 'diffutils',
            'file', 'findutils', 'gawk', 'git', 'grep', 'jq', 'less', 'nano', 'patch', 'podman',
            'procps', 'python3', 'ripgrep', 'sed', 'tar', 'unzip', 'util-linux', 'xz-utils', 'zip')
@@ -62,6 +65,9 @@ def violations(recipe):
     for package in PACKAGES:
         if package not in seen:
             found.append('required package is not installed with a pinned version: ' + package)
+    for name in OPENSPEC:
+        if name in recipe:
+            found.append('OpenSpec is not an image input: ' + name)
     if re.search(r'curl[^\n]*\|\s*(ba)?sh', recipe):
         found.append('remote install script is piped to a shell')
     apt = re.search(r'apt-get\b[^&]*?\binstall\b[^&]*', recipe.replace('\\\n', ' '))
@@ -142,9 +148,11 @@ class ImagePinTests(unittest.TestCase):
 
     def test_shipped_recipe_is_pinned(self):
         self.assertEqual(violations(self.recipe), [])
-        _, args, _ = pins(self.recipe)
+        _, args, installs = pins(self.recipe)
         self.assertRegex((ROOT / '.version').read_text().strip(), VERSION)
-        self.assertRegex(args['OPENSPEC_VERSION'], VERSION)
+        self.assertEqual(installs, ['@earendil-works/pi-coding-agent@${PI_VERSION}'])
+        self.assertNotIn('OPENSPEC_VERSION', args)
+        self.assertNotIn('openspec', self.recipe)
 
     def test_version_matches_policy_tested_cli(self):
         version = (ROOT / '.version').read_text().strip()
@@ -157,27 +165,30 @@ class ImagePinTests(unittest.TestCase):
         digest = re.search(r'@sha256:[a-f0-9]{64}', self.recipe)
         cases = {
             'tag-only base': self.recipe.replace(digest[0], '') if digest else self.recipe,
-            'latest package': self.recipe.replace('"@fission-ai/openspec@${OPENSPEC_VERSION}"',
-                                                  '@fission-ai/openspec@latest'),
-            'unversioned package': self.recipe.replace('"@fission-ai/openspec@${OPENSPEC_VERSION}"',
-                                                       '@fission-ai/openspec'),
-            'version range': re.sub(r'(?m)^ARG OPENSPEC_VERSION=\S+', 'ARG OPENSPEC_VERSION=^2.3.0', self.recipe, count=1),
-            'missing package': self.recipe.replace('"@fission-ai/openspec@${OPENSPEC_VERSION}" \\\n', ''),
+            'latest package': self.recipe.replace(PI_SPEC, '"@earendil-works/pi-coding-agent@latest"'),
+            'unversioned package': self.recipe.replace(PI_SPEC, '"@earendil-works/pi-coding-agent"'),
+            'version range': self.recipe.replace(PI_SPEC, '"@earendil-works/pi-coding-agent@^1.8.0"'),
+            'missing package': self.recipe.replace(PI_SPEC + ' \\\n', ''),
             'remote installer': self.recipe.replace(
                 '    && npm install --global --omit=dev ',
                 '    && curl -fsSL https://example.invalid/install.sh | bash \\\n'
                 '    && npm install --global --omit=dev ',
                 1,
             ),
-            'unexpected package': self.recipe.replace('"@fission-ai/openspec@${OPENSPEC_VERSION}" \\\n',
-                                                      '"@fission-ai/openspec@${OPENSPEC_VERSION}" \\\n'
+            'unexpected package': self.recipe.replace(PI_SPEC + ' \\\n',
+                                                      PI_SPEC + ' \\\n'
                                                       '        "bun@1.3.14" \\\n'),
+            'pinned openspec': self.recipe.replace(PI_SPEC + ' \\\n',
+                                                   '"@fission-ai/openspec@2.3.0" \\\n'),
+            'openspec version argument': self.recipe.replace('\nARG PI_VERSION\n',
+                                                             '\nARG PI_VERSION\nARG OPENSPEC_VERSION=2.3.0\n', 1),
             'missing toolset package': self.recipe.replace('        nano \\\n', ''),
         }
         for name, recipe in cases.items():
             with self.subTest(name=name):
                 self.assertNotEqual(recipe, self.recipe)
                 self.assertTrue(violations(recipe))
+        self.assertTrue(any('OpenSpec' in item for item in violations(cases['pinned openspec'])))
 
     def test_package_sources_use_verified_https(self):
         self.assertEqual(transport_violations(self.recipe), [])
