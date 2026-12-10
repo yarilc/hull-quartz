@@ -8,24 +8,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 for the wrapper script (distinct from the Pi Coding Agent version in `.version`).
 
-## [Unreleased]
+## [1.1.0]
 
 ### Added
 
-- Adopt `hull-ref-13`: operator-managed project egress ACLs (`--hull-acl`,
-  `hull-fetch`), the per-project traffic log (`--hull-netlog`), schema 3
-  toolchain recipes with persistent state and the toolchain `check` command.
+- Adopt `hull-ref-15` with operator-managed project egress ACLs
+  (`--hull-acl`, `hull-fetch`), the per-project traffic log (`--hull-netlog`),
+  schema 3 toolchain recipes with persistent state and the toolchain `check`
+  command.
 
 ### Changed
 
-- **BREAKING** OpenSpec is no longer installed in the runtime image and the
-  session no longer shares the host's `~/.config/openspec`. Add the
-  `openspec-toolchain` toolchain and copy an existing configuration by hand if
-  needed; see the OpenSpec migration paragraph in `README.md` and
-  [toolchain state](docs/toolchains.md#toolchain-state).
+- **OpenSpec migration (breaking).** The runtime image drops the bundled CLI
+  and sessions stop mounting the host's `~/.config/openspec`. Register the
+  recipe from the [standalone OpenSpec kit](https://github.com/yarilc/openspec-toolchain)
+  with `hull-quartz --hull-toolchain add <recipe.json>`. Copy the contents of
+  your existing configuration manually into `openspec/.config/openspec/` under
+  `~/.config/hull-toolchain-state/` on Linux and WSL or under
+  `.config/hull/shared/.config/hull-toolchain-state/` in your desktop home on
+  macOS and Windows. See [toolchain state](docs/toolchains.md#toolchain-state).
 - The Pi-specific help text moved from the `agent_help` hook in
   `agent/launcher.sh` to the static `agent/help.txt`, which is rendered into
   `help/` with `tools/render_docs.py`.
+
+### Fixed
+
+- `--hull-netlog --follow` emits the selected session's final complete records
+  once, in order, even when retention moves the log between reads.
+- Release archives include the guides linked from the README and validate
+  local paths and headings in both formats. The [provider guide](docs/providers.md)
+  describes the supported Pi authentication methods.
 
 ## [1.0.0] - 2026-12-07
 
