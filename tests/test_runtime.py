@@ -303,7 +303,7 @@ print('pty-and-masks-ok')
         if touch /usr/pi-test-write 2>/dev/null; then exit 10; fi
         # /run is not writable by the session user (contract L7).
         if touch /run/pi-test-write 2>/dev/null; then exit 12; fi
-        for directory in /tmp /var/tmp "$HOME" "$HOME/.npm"; do
+        for directory in /tmp /var/tmp "$HOME"; do
             printf temporary > "$directory/sentinel"
             printf '#!/bin/sh\\nexit 0\\n' > "$directory/executable"
             chmod +x "$directory/executable"
@@ -313,23 +313,24 @@ print('pty-and-masks-ok')
         printf workspace > owned-file
         node <<'NODE'
 const fs = require('fs');
-const paths = [['/tmp',512],['/var/tmp',512],['/run',32],[process.env.HOME,512],[process.env.HOME+'/.npm',256]];
+// The home (size 0 here) is a fresh per-session directory on native guest scratch storage, not tmpfs.
+const paths = [['/tmp',128],['/var/tmp',64],['/run',32],[process.env.HOME,0]];
 const mounts=fs.readFileSync('/proc/mounts','utf8').split('\\n');
 for (const [path,mib] of paths) {{
- const stat=fs.statfsSync(path); if(stat.bsize*stat.blocks!==mib*1024*1024) throw Error('capacity '+path);
- const opts=mounts.find(x=>x.split(' ')[1]===path).split(' ')[3].split(',');
+ const fields=mounts.find(x=>x.split(' ')[1]===path).split(' ');
+ if((fields[2]==='tmpfs')!==(mib>0)) throw Error('filesystem '+fields[2]+' '+path);
+ const stat=fs.statfsSync(path); if(mib && stat.bsize*stat.blocks!==mib*1024*1024) throw Error('capacity '+path);
+ const opts=fields[3].split(',');
  for(const flag of ['rw','nosuid','nodev','noexec']) if(!opts.includes(flag)) throw Error(flag+' '+path);
 }}
-let fd=fs.openSync(process.env.HOME+'/.npm/exhaust','w');
-try {{ for(let n=0;n<258;n++) fs.writeSync(fd,Buffer.alloc(1024*1024)); throw Error('unbounded npm cache'); }}
-catch(e) {{ if(e.code!=='ENOSPC') throw e; }} finally {{ fs.closeSync(fd); fs.unlinkSync(process.env.HOME+'/.npm/exhaust'); }}
+if(mounts.some(x=>x.split(' ')[1]===process.env.HOME+'/.npm')) throw Error('separate npm cache mount');
 NODE
 '''
         self.assert_success(self.pipe_shell(script))
         self.assertEqual((self.project / 'owned-file').stat().st_uid, os.getuid())
         self.assertEqual((self.project / 'owned-file').stat().st_gid, os.getgid())
         self.assertEqual((self.state / 'sentinel').read_text(), 'persistent')
-        self.assert_success(self.pipe_shell('set -e\nfor d in /tmp /var/tmp "$HOME" "$HOME/.npm"; do test ! -e "$d/sentinel"; done\ntest "$(cat "$HOME/.pi/sentinel")" = persistent\n'))
+        self.assert_success(self.pipe_shell('set -e\nfor d in /tmp /var/tmp "$HOME"; do test ! -e "$d/sentinel"; done\ntest "$(cat "$HOME/.pi/sentinel")" = persistent\n'))
 
     def test_native_pi_help_version_npm_git_and_no_bun(self):
         for arg in ('--version', '--help'):
@@ -353,8 +354,9 @@ NODE
     def test_home_layout_tools_and_isolated_state(self):
         result = self.piped('''set -e
 test "$HOME" = /hull-home
-test -d /hull-home/.pi && test -d /hull-home/.agents && test -d /hull-home/.npm
-grep -q ' /hull-home tmpfs ' /proc/mounts
+test -d /hull-home/.pi && test ! -e /hull-home/.agents && test ! -e /hull-home/.gitconfig
+grep -q ' /hull-home ' /proc/mounts
+if grep -q ' /hull-home tmpfs ' /proc/mounts; then exit 4; fi
 for tool in pi podman bash bwrap bzip2 curl diff file find gawk git grep jq less nano patch ps python3 rg sed tar unzip xz zip; do
     command -v "$tool" >/dev/null || { echo "MISSING $tool"; exit 3; }
 done
@@ -372,36 +374,45 @@ echo LAYOUT_OK
         self.assertEqual((self.state / 'home-sentinel').read_text(), 'kept')
         self.assert_success(self.piped('test ! -e "$HOME/scratch"'))
         isolated = self.home / 'isolated'
-        result = self.piped('set -e\ntest "$HOME" = /hull-home\nprintf kept > "$HOME/notes"\nprintf pi > "$HOME/.pi/isolated"\n',
+        # The isolated home keeps its files; its npm cache lives on the project's guest cache.
+        result = self.piped('set -e\ntest "$HOME" = /hull-home\nprintf kept > "$HOME/notes"\nprintf pi > "$HOME/.pi/isolated"\n'
+                            'grep -q " /hull-home/.npm " /proc/mounts\nprintf cache > "$HOME/.npm/probe"\n',
                             HULL_QUARTZ_STATE_DIR=str(isolated))
         self.assert_success(result)
+        self.assertFalse((isolated / '.npm/probe').exists())
         self.assertEqual((isolated / 'notes').read_text(), 'kept')
         self.assertEqual((isolated / '.pi/isolated').read_text(), 'pi')
         self.assertEqual(isolated.stat().st_mode & 0o777, 0o700)
         self.assertFalse((self.state / 'isolated').exists())
         self.assert_success(self.piped('test "$(cat "$HOME/notes")" = kept', HULL_QUARTZ_STATE_DIR=str(isolated)))
 
-    def test_gitconfig_only_on_opt_in(self):
+    def test_gitconfig_is_never_mounted_and_skills_are_an_opt_in(self):
         (self.home/'.gitconfig').write_text('[user]\n\tname = Runtime Test\n')
-        result=self.shell('test ! -e "$HOME/.gitconfig" && echo GITCONFIG_ABSENT')
+        (self.home/'.agents/sentinel').write_text('skill')
+        for env in ({}, {'HULL_QUARTZ_GITCONFIG': '1'}):
+            with self.subTest(env=env):
+                result = self.shell('test ! -e "$HOME/.gitconfig" && test ! -e "$HOME/.agents" && echo ABSENT', **env)
+                self.assert_success(result)
+                self.assertIn('ABSENT', result.stdout)
+        result = self.shell('test "$(cat "$HOME/.agents/sentinel")" = skill && '
+                            '{ if touch "$HOME/.agents/forbidden" 2>/dev/null; then echo WRITABLE; '
+                            'else echo AGENTS_READONLY; fi; }', HULL_QUARTZ_AGENTS_DIR='1')
         self.assert_success(result)
-        self.assertIn('GITCONFIG_ABSENT',result.stdout)
-        result=self.shell('test "$(git config --global user.name)" = "Runtime Test" && '
-                          '{ if printf x >> "$HOME/.gitconfig" 2>/dev/null; then echo WRITABLE; else echo GITCONFIG_READONLY; fi; }',
-                          HULL_QUARTZ_GITCONFIG='1')
-        self.assert_success(result)
-        self.assertIn('GITCONFIG_READONLY',result.stdout)
-        self.assertEqual((self.home/'.gitconfig').read_text(),'[user]\n\tname = Runtime Test\n')
+        self.assertIn('AGENTS_READONLY', result.stdout)
+        self.assertEqual(sorted(p.name for p in (self.home/'.agents').iterdir()), ['sentinel'])
+        self.assertEqual((self.home/'.gitconfig').read_text(), '[user]\n\tname = Runtime Test\n')
 
     def test_private_state_and_readonly_mode(self):
-        for state in (self.state, self.home / '.agents'):
-            state.chmod(0o755)
-            result = self.pipe_shell('exit 0\n')
-            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn('private', result.stderr)
-            self.assertEqual(state.stat().st_mode & 0o777, 0o755)
-            state.chmod(0o700)
-        self.assert_success(self.shell('set -e\nif touch "$HOME/.pi/forbidden" 2>/dev/null; then exit 10; fi\nif touch "$HOME/.agents/forbidden" 2>/dev/null; then exit 11; fi', HULL_QUARTZ_READONLY_STATE='1'))
+        self.state.chmod(0o755)
+        result = self.pipe_shell('exit 0\n')
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('private', result.stderr)
+        self.assertEqual(self.state.stat().st_mode & 0o777, 0o755)
+        self.state.chmod(0o700)
+        self.assert_success(self.shell('set -e\nif touch "$HOME/.pi/forbidden" 2>/dev/null; then exit 10; fi\n'
+                                       'test -d "$HOME/.agents"\n'
+                                       'if touch "$HOME/.agents/forbidden" 2>/dev/null; then exit 11; fi',
+                                       HULL_QUARTZ_READONLY_STATE='1', HULL_QUARTZ_AGENTS_DIR='1'))
 
     def test_native_lifetime_timeout(self):
         start = time.monotonic()

@@ -16,8 +16,10 @@ AGENT_COMMAND=pi
 AGENT_EXEC=/usr/local/bin/pi
 AGENT_CONFIG_DIR_ENV=HULL_QUARTZ_CONFIG_DIR
 AGENT_CONFIG_HOME=.pi
-AGENT_SHARED_DIRS=(.agents)
-AGENT_PRIVATE_SHARED_DIRS=1
+AGENT_SHARED_DIRS=()
+AGENT_CACHE_DIRS=()
+AGENT_SCRATCH_DIRS=()
+AGENT_PRIVATE_SHARED_DIRS=0
 AGENT_APPROVAL_BYPASS_ENV=HULL_QUARTZ_YOLO
 AGENT_EXEC_TMP=0
 # .version selects the Pi release (agent_build_args) and joins the build-inputs hash.
@@ -31,9 +33,6 @@ AGENT_RESTRICTED_ENV=(PI_OFFLINE=1 PI_SKIP_VERSION_CHECK=1 PI_TELEMETRY=0)
 AGENT_PROVIDER_ENV=()
 AGENT_UNSET_ENV=()
 AGENT_RESERVED_ENV=()
-
-# The physical ~/.gitconfig, set by agent_validate with the exact opt-in.
-pi_gitconfig=''
 
 # The variables one HULL_QUARTZ_PROVIDER value forwards (the provider
 # metadata of the pinned Pi release; see docs/providers.md).
@@ -103,25 +102,6 @@ agent_validate() {
             return 1
         }
     fi
-    pi_gitconfig=''
-    if [[ "${HULL_QUARTZ_GITCONFIG:-}" == 1 ]]; then
-        local path=${HOME:-}/.gitconfig
-        pi_gitconfig=$(readlink -f -- "$path" 2>/dev/null) && [[ -f "$pi_gitconfig" && ! -L "$pi_gitconfig" ]] \
-            || { printf '%s: HULL_QUARTZ_GITCONFIG=1 requires a regular file: %s\n' "$AGENT_NAME" "$path" >&2; return 1; }
-        [[ "$pi_gitconfig" != *[:$'\n'$'\r']* ]] \
-            || { printf '%s: HULL_QUARTZ_GITCONFIG=1: the gitconfig path must not contain colon, CR or LF: %s\n' \
-                "$AGENT_NAME" "$pi_gitconfig" >&2; return 1; }
-    fi
-    [[ "${HULL_QUARTZ_NPM_CACHE_SIZE:-256M}" =~ ^[1-9][0-9]{0,5}[kmgKMG]$ ]] \
-        || { printf '%s: HULL_QUARTZ_NPM_CACHE_SIZE must be a positive size with a unit k, m or g, for example 256M\n' \
-            "$AGENT_NAME" >&2; return 1; }
-}
-
-# The npm cache in every session; ~/.gitconfig read-only with the exact opt-in.
-agent_mounts() {
-    local home=$2
-    agent_mount_specs=("tmpfs:$home/.npm:${HULL_QUARTZ_NPM_CACHE_SIZE:-256M}")
-    [[ -z "$pi_gitconfig" ]] || agent_mount_specs+=("ro:$pi_gitconfig:$home/.gitconfig")
 }
 
 # In provider and unrestricted modes, forward the selected HULL_QUARTZ_PROVIDER

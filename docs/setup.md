@@ -1,7 +1,7 @@
 # Interactive sandbox setup
 
 The durable contract is [container-setup](../openspec/specs/container-setup/spec.md).
-It is copied unchanged from `hull-core` at tag `hull-ref-17`
+It is copied unchanged from `hull-core` at tag `hull-ref-18`
 (`setup/`); Pi values come from `agent/profile.json`. The archived change
 `openspec/changes/archive/<date>-add-container-setup/` retains the design, tasks
 and delta specifications.
@@ -156,6 +156,35 @@ Fix those host prerequisites separately. Setup never installs host packages,
 uses sudo, edits subordinate-ID mappings, enables lingering, changes WSL init,
 disables security policy or silently selects unrestricted networking.
 
+When the verified engine reports SELinux enabled
+(`podman info --format '{{.Host.Security.SELinuxEnabled}}'`), the plan lists
+each planned state directory, the toolchain library, existing toolchain state
+subdirectories under `<shared_dirs_base>/.config/hull-toolchain-state`, and any
+existing guest cache roots (`${XDG_CACHE_HOME:-$HOME/.cache}/hull/projects` and
+`${XDG_CACHE_HOME:-$HOME/.cache}/hull/mirror`) that confined containers cannot
+use yet: `label for container use (SELinux, container_file_t:s0, recursive): <path>`.
+A directory needs no label when it already has the shared container label or
+lies on a filesystem mounted with a fixed `context=` option, such as the Podman
+machine's host share on a Mac. Applying the basic plan or approving the advanced
+plan covers the listed labels. After preparing the state directories, setup
+creates a missing library, labels each listed directory with
+`chcon -R -t container_file_t -l s0` and reports
+`Labeled for container use (SELinux): <path>` among the persistent preparation
+effects. Per-session guest scratch mounts (`/hull-scratch`, ephemeral home,
+profile `scratch_dirs`, and `READONLY_STATE=1` scratch caches) use private `:Z`
+labels at launch without touching host state, while shared project caches and
+the trusted proxy-only mirror cache use `container_file_t:s0`. A failing `chcon`
+stops setup with its error. Setup also labels its disposable smoke workspace,
+which it removes afterwards, and stages any opted-in host CA bundle as a private
+`0400` copy in a labeled temporary directory for `build-ca` image build secrets
+without relabeling the operator's CA file. It never lists or labels an operator
+workspace, and host-sandbox control directories (`machine.json`,
+`preferences.json`, `shared/mirrors/`, `shared/acl/`, `shared/toolchains/`, and
+`shared/.agents`) remain excluded from writable state mounts. `container_file_t`
+is a customizable type in the targeted policy, so a plain `restorecon` keeps the
+labels. Rerun setup after `restorecon -F` or a forced relabel of the operating
+system has reset them; launches stop with that guidance until then.
+
 Every agent container, in every mode, and every provider proxy drops all
 capabilities and enables no-new-privileges. Setup smoke verifies zero capability
 sets, no-new-privileges and the effective agent `memory.max`, `pids.max` and
@@ -193,7 +222,7 @@ private `qualification/` directory. A failed or interrupted candidate keeps the
 previous release selected. Authentication remains a separate status.
 
 Existing managed restricted installations must rerun setup and approve the
-prepared image refresh for `hull-ref-17`. The current guard revision
+prepared image refresh for `hull-ref-18`. The current guard revision
 `abi3-seccomp-mux-v2` and mux protocol 2 require matching relay and proxy code.
 Manually prepared installations can invoke `--hull-qualify` after
 refreshing those components, with their explicit environment
@@ -600,11 +629,11 @@ Stop another running Podman Machine before using the dedicated machine.
 
 The active installation remains on native guest storage. The verified host
 sandbox root holds `hull-quartz/config`, `hull-quartz/state`,
-`hull-quartz/preferences.json`, `shared/.agents`, mirror profiles and saved
-toolchain recipes. A recreated machine can seed setup from the portable
-preferences and restore missing toolchains. Credentials are supplied by the
-operator and stay separate from the portable preferences. On Windows,
-`HULL_QUARTZ_NPM_CACHE_SIZE` must be listed in `HULL_QUARTZ_ENV_VARS` to forward it.
+`hull-quartz/preferences.json`, mirror profiles and saved toolchain recipes,
+and the optional global skills directory `shared/.agents`, mounted read-only
+only with exact `HULL_QUARTZ_AGENTS_DIR=1`. A recreated machine can seed setup
+from the portable preferences and restore missing toolchains. Credentials are
+supplied by the operator and stay separate from the portable preferences.
 
 On an SELinux engine, qualification reads the selected CA bundle through a
 private labeled, read-only copy and records the digest of the bytes the probe

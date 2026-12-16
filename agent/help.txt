@@ -19,10 +19,6 @@
                           google-vertex or none (default; OPENAI_BASE_URL and
                           AZURE_OPENAI_BASE_URL are forwarded only in unrestricted
                           mode; offline and mirror modes forward no provider variable)
-  HULL_QUARTZ_GITCONFIG  exactly 1 mounts ~/.gitconfig read-only at
-                          /hull-home/.gitconfig (default: not mounted; it may hold
-                          credential helpers or tokens)
-  HULL_QUARTZ_NPM_CACHE_SIZE       noexec tmpfs size of /hull-home/.npm (default: 256M)
 
 Provider authentication: the unified pi profile covers 38 fixed-host HTTPS
 Pi providers across 35 hosts (see docs/providers.md). Store keys interactively

@@ -18,19 +18,29 @@ Defines how Pi's launcher is built from the shared Bash core of the `hull-core` 
 - **THEN** they are identical
 
 ### Requirement: Pi agent launcher part
-`agent/launcher.sh` SHALL hold Pi's profile data for the core, consistent with `agent/profile.json` and `agent/policies/default.json`, declaring the single `pi` policy profile. Pi's hooks SHALL be `agent_validate`, `agent_mounts`, `agent_environment`, `agent_build_args`, `agent_approval_bypass`, and `agent_help`. Every other hook SHALL use the core default.
+
+`agent/launcher.sh` SHALL hold Pi's profile data for the core, consistent with `agent/profile.json` and `agent/policies/default.json`, declaring the single `pi` policy profile. Pi's hooks SHALL be `agent_validate` (the provider name), `agent_environment`, `agent_build_args` and `agent_approval_bypass`. Pi SHALL define no `agent_mounts` and declare no shared, guest cache or guest scratch directory. Every other hook SHALL use the core default.
 
 #### Scenario: Profile and launcher part disagree
+
 - **WHEN** `agent/launcher.sh` and `agent/profile.json` or the default policy declare different values for the same property
 - **THEN** the shared alignment test fails naming the property
 
 #### Scenario: Credential entries
+
 - **WHEN** the alignment test reads `AGENT_CREDENTIALS`
 - **THEN** it lists `pi=` (no single fixed credential variable, so no provider API key is reserved by another profile)
 
 #### Scenario: Help documents the agent variables
+
 - **WHEN** `--hull-help` runs without Podman or `.version`
-- **THEN** after the common variables it lists `HULL_QUARTZ_YOLO`, `HULL_QUARTZ_PROVIDER` with its accepted values, `HULL_QUARTZ_GITCONFIG`, `HULL_QUARTZ_NPM_CACHE_SIZE`, authentication via `/login` or `HULL_QUARTZ_ENV_VARS`, a pointer to `docs/providers.md`, and Pi's restricted optional-traffic variables, and states that the container is the only boundary around Pi's tools
+- **THEN** after the common variables it lists `HULL_QUARTZ_YOLO`, `HULL_QUARTZ_PROVIDER` with its accepted values, authentication via `/login` or `HULL_QUARTZ_ENV_VARS`, a pointer to `docs/providers.md`, and Pi's restricted optional-traffic variables, and states that the container is the only boundary around Pi's tools
+- **AND** `HULL_QUARTZ_AGENTS_DIR` appears once, among the common variables, and neither `HULL_QUARTZ_GITCONFIG` nor `HULL_QUARTZ_NPM_CACHE_SIZE` appears
+
+#### Scenario: Storage directories match the profile
+
+- **WHEN** the alignment test reads `AGENT_SHARED_DIRS`, `AGENT_CACHE_DIRS` and `AGENT_SCRATCH_DIRS`
+- **THEN** all three are empty, matching a profile with empty `native.shared_dirs` and without `native.cache_dirs` or `native.scratch_dirs`
 
 ### Requirement: Pi session settings from the agent part
 
@@ -46,22 +56,6 @@ The agent part SHALL make every build receive `PI_VERSION` from the first line o
 - **WHEN** a toolchain sets `PI_TELEMETRY=1` or `HULL_QUARTZ_ENV_VARS` lists `PI_OFFLINE` in an offline, mirror or provider session
 - **THEN** the session has `PI_TELEMETRY=0`, `PI_OFFLINE=1` and `PI_SKIP_VERSION_CHECK=1`
 - **AND** the forwarding list skips `PI_OFFLINE` with a notice
-
-### Requirement: Pi npm cache from the agent part
-
-Every session SHALL have a `noexec` tmpfs at `/hull-home/.npm` of `HULL_QUARTZ_NPM_CACHE_SIZE` (default `256M`). An invalid size SHALL stop the launch before any engine operation.
-
-#### Scenario: Npm cache size
-
-- **WHEN** `HULL_QUARTZ_NPM_CACHE_SIZE=1g` is set
-- **THEN** `/hull-home/.npm` is a 1 GiB `noexec` tmpfs
-- **AND** a value such as `lots` stops the launch before any engine query naming the variable
-
-#### Scenario: Npm cache size from the Windows entry
-
-- **WHEN** a session starts from `hull-quartz.ps1` with `$env:HULL_QUARTZ_NPM_CACHE_SIZE = '1g'` set in PowerShell
-- **THEN** `/hull-home/.npm` keeps the default 256 MiB while `HULL_QUARTZ_ENV_VARS` does not list `HULL_QUARTZ_NPM_CACHE_SIZE`
-- **AND** with `$env:HULL_QUARTZ_ENV_VARS = 'HULL_QUARTZ_NPM_CACHE_SIZE'` it is a 1 GiB `noexec` tmpfs, as on Linux
 
 ### Requirement: Pi launcher tests cover only Pi's part
 
@@ -209,7 +203,7 @@ The core SHALL call agent code only through the documented hooks `agent_validate
 
 #### Scenario: Hook output outside its contract
 
-- **WHEN** a hook returns a writable bind, a mount over `/tmp`, `/run`, the workspace, the home or another mount, a malformed tmpfs size, or a variable name the core sets
+- **WHEN** a hook returns a writable bind, a mount over `/tmp`, `/run`, `/var/tmp`, `/hull-cache`, `/hull-scratch`, `/hull-home/.agents`, a profile `cache_dirs` or `scratch_dirs` destination, the workspace, the home or another mount, a malformed tmpfs size, or a variable name the core sets (including `HULL_CACHE_DIR` and `HULL_SCRATCH_DIR`)
 - **THEN** the core refuses to start the session and names the hook
 
 #### Scenario: Leftover help hook
@@ -243,3 +237,18 @@ The wrapper's shared CI workflow SHALL pin the PSScriptAnalyzer version and pack
 #### Scenario: Kit ships a different analyzer
 - **WHEN** the `powershell` toolchain kit ships a PSScriptAnalyzer version other than the pin
 - **THEN** the reference's host unit test fails naming both versions, and this wrapper keeps the adopted pin until it adopts a reference tag that changes it
+
+### Requirement: Guest storage in the shared core
+
+The core SHALL keep project cache keying (including linked Git worktrees, without running `git`), guest scratch setup, mount depth sorting and crash reconciliation in Bash and GNU coreutils. Every session SHALL export `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, and `--hull-help` SHALL list `HULL_QUARTZ_AGENTS_DIR` among the common variables.
+
+#### Scenario: Project cache and scratch without host Python
+
+- **WHEN** an unrestricted session with `HULL_QUARTZ_TOOLCHAINS=0` launches in a linked Git worktree on a host without Python 3
+- **THEN** `launcher/core.sh` resolves the verified main repository path, computes the SHA-256 project cache key, reconciles orphaned scratch directories, and mounts `/hull-cache` and `/hull-scratch` using only Bash and GNU coreutils
+
+#### Scenario: Common storage variables and global skills opt-in
+
+- **WHEN** a Pi session starts or `--hull-help` runs
+- **THEN** the session exports `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`
+- **AND** `--hull-help` lists `HULL_QUARTZ_AGENTS_DIR` in the common variables section

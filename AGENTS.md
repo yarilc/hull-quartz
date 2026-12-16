@@ -12,10 +12,11 @@ English. Communicate with the user in the language and style the user asks for.
   session container engine lifecycle, state validation, mounts, hardening and
   budgets, environment forwarding, naming and owned cleanup. `agent/launcher.sh`
   holds Pi's profile data for the core (checked against `agent/profile.json` by
-  `tests/test_alignment.py`) and four hooks: `agent_validate` (gitconfig opt-in,
-  `HULL_QUARTZ_NPM_CACHE_SIZE`), `agent_mounts` (the `~/.npm` tmpfs, the read-only
-  gitconfig), `agent_build_args` (`PI_VERSION` from `.version`) and
-  `agent_approval_bypass` (the `HULL_QUARTZ_YOLO` notice). Its help text is the
+  `tests/test_alignment.py`) and four hooks: `agent_validate`
+  (`HULL_QUARTZ_PROVIDER`), `agent_environment` (the selected provider's
+  variables), `agent_build_args` (`PI_VERSION` from `.version`) and
+  `agent_approval_bypass` (the `HULL_QUARTZ_YOLO` notice). It declares no
+  shared, guest cache or guest scratch directory and no `agent_mounts`. Its help text is the
   static `agent/help.txt`, rendered into `help/` by `tools/render_docs.py`.
 - `hull-quartz.ps1` is the thin Windows entry, identical in every wrapper
   under the wrapper's name: it runs the shared shim `launcher/windows/core.ps1`,
@@ -26,7 +27,7 @@ English. Communicate with the user in the language and style the user asks for.
   session container engine for image toolchains; see the README's Windows
   section. `launcher/windows/` is shared like `launcher/core.sh`. The shim
   forwards only `HULL_QUARTZ_*`, the four method keys and the names in
-  `HULL_QUARTZ_ENV_VARS`. `HULL_QUARTZ_NPM_CACHE_SIZE` carries the wrapper prefix,
+  `HULL_QUARTZ_ENV_VARS`. `HULL_QUARTZ_AGENTS_DIR` carries the wrapper prefix,
   so it crosses without that list; never work around the forwarding rules here.
 - `Containerfile` and `.containerignore` define the Pi image (digest-pinned
   base, common toolset with the Podman client, Pi from `.version`; OpenSpec
@@ -52,7 +53,7 @@ English. Communicate with the user in the language and style the user asks for.
   `test_mirror_profiles.py`, `test_acl.py`, `test_netlog.py`,
   `guard_terminal_probe.py`, `windows/shim_tests.ps1` and their fixtures)
   are copied unchanged from
-  `hull-core` at tag `hull-ref-17`. Never edit them here, and never
+  `hull-core` at tag `hull-ref-18`. Never edit them here, and never
   add a profile identifier (`hull-quartz`, `anthropic`, `openai`, `openrouter`,
   `opencode`) to them; fix a defect in `hull-core` first, then copy the
   files again and update `tests/test_reference_copy.py`.
@@ -221,7 +222,7 @@ changes.
   `--privileged` or SELinux relabeling.
 - Validate `HULL_QUARTZ_MEMORY_LIMIT` (4g), `HULL_QUARTZ_CPU_LIMIT` (2),
   `HULL_QUARTZ_PIDS_LIMIT` (512) and `HULL_QUARTZ_RUN_TIMEOUT` before engine
-  queries with the hull-amber `hull-ref-17` rules; request each budget
+  queries with the hull-amber `hull-ref-18` rules; request each budget
   only when the engine delegates its cgroup v2 controller
   (`Host.CgroupControllers`), announce unenforced ones, never require host
   changes to delegate them, and start a session only when enforced budgets
@@ -267,8 +268,10 @@ changes.
   missing image only under exact `HULL_QUARTZ_MAINTENANCE=1`, stop on a stale
   `build-inputs-hash` until `--hull-build` under maintenance, and never pipe
   remote install scripts to a shell.
-- Sessions use `HOME=/hull-home` (ephemeral noexec tmpfs, or the private
-  `HULL_QUARTZ_STATE_DIR` in writable mode) with `.pi`, `.agents`, the npm
-  cache and the opted-in gitconfig below it; the workspace keeps its host path.
-- Mount `~/.gitconfig` only with exact `HULL_QUARTZ_GITCONFIG=1`; keep `~/.pi`
-  and `~/.agents` private and never repair or import state.
+- Sessions use `HOME=/hull-home` (a fresh noexec directory on native guest
+  scratch, or the private `HULL_QUARTZ_STATE_DIR` in writable mode, whose
+  `.npm` and `.cache` live on the project's guest cache) with `.pi` and the
+  opted-in read-only `.agents` below it; the workspace keeps its host path.
+- Never mount `~/.gitconfig`; keep `~/.pi` private and never repair or import
+  state. Global skills are mounted only read-only, by the shared core, with
+  exact `HULL_QUARTZ_AGENTS_DIR=1`.
