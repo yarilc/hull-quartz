@@ -22,8 +22,7 @@
     "config_dir_env": "HULL_QUARTZ_CONFIG_DIR",
     "approval_bypass_env": "HULL_QUARTZ_YOLO",
     "config_home": ".pi",
-    "shared_dirs": [".agents"],
-    "private_shared_dirs": true,
+    "shared_dirs": [],
     "protected_env": [
       "PI_", "ANTHROPIC_", "OPENAI_", "OPENROUTER_", "OPENCODE_", "GEMINI_", "GOOGLE_",
       "GCLOUD_PROJECT", "AWS_", "AZURE_", "CLOUDFLARE_", "QWEN_TOKEN_PLAN_", "XIAOMI_",

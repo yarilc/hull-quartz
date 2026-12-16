@@ -21,8 +21,16 @@ launchers (`hull-quartz.sh` on macOS and `hull-quartz.ps1` on Windows) also
 forward variables listed in `native.forwarded_env` under the shared blocklist;
 list any additional variables in `HULL_QUARTZ_ENV_VARS`.
 
-On Linux, Pi reads `~/.pi` and `~/.agents` in shared mode. On desktop
-Podman Machines the shared defaults are `hull-quartz/config` and
-`shared/.agents` under the verified host sandbox root. Isolated mode uses
-`hull-quartz/state` on desktop. Set `HULL_QUARTZ_CONFIG_DIR` to an
-eligible absolute configuration path in shared mode.
+On Linux, Pi reads `~/.pi` in shared mode. On desktop Podman Machines the
+shared default is `hull-quartz/config` under the verified host sandbox root.
+Isolated mode uses `hull-quartz/state` on desktop. Set
+`HULL_QUARTZ_CONFIG_DIR` to an eligible absolute configuration path in shared
+mode.
+
+Global skills are not mounted by default. Exact `HULL_QUARTZ_AGENTS_DIR=1`
+mounts `~/.agents`, or `shared/.agents` under the host sandbox root on
+desktop, read-only at `/hull-home/.agents`; repository `.agents/skills` stay
+available through the workspace. Pi's npm cache stays in the session's guest
+scratch home, or in the project's guest cache in isolated mode. The host
+`~/.gitconfig` is never mounted, so keep a repository's Git identity in its
+`.git/config`.

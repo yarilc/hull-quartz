@@ -108,22 +108,27 @@ Setup SHALL show selected settings, paths, service changes and required image ac
 - **AND** ordinary subsequent launches still require separate authorization for missing-image builds or refreshes
 
 ### Requirement: Protected complete installation
-Setup SHALL prepare all required files (including `launcher/core.sh` and `agent/launcher.sh`) in a native installation outside writable workspace, worktree-parent and state trees, validating ownership, ancestors and overlaps without repairing permissions or importing credentials. With `<host_root>` active, state mounts SHALL stay inside the allowed Pi and shared directories and away from sandbox control and sibling-wrapper paths, while workspaces stay outside `<host_root>`. Setup and smoke SHALL ignore `HULL_QUARTZ_ENV_VARS` and `HULL_QUARTZ_READONLY_STATE`.
+
+Setup SHALL prepare all required files (including `launcher/core.sh` and `agent/launcher.sh`) in a native installation outside writable workspace, worktree-parent and state trees, validating ownership, ancestors and overlaps without repairing permissions or importing credentials. With `<host_root>` active, writable state mounts SHALL stay inside `<host_root>/hull-quartz/`, away from `machine.json`, `preferences.json`, `shared/{mirrors,toolchains,acl,.agents}` and sibling wrappers, while workspaces stay outside `<host_root>`. Setup and smoke SHALL ignore `HULL_QUARTZ_ENV_VARS` and `HULL_QUARTZ_READONLY_STATE`.
 
 #### Scenario: Checkout on a Windows mount
+
 - **WHEN** setup runs from a checkout on a permission-emulating Windows filesystem and the user selects a valid native installation
 - **THEN** it copies the required installation inputs to native storage and validates them there
 - **AND** it does not require executing a compiled guard on the source mount
 
 #### Scenario: Unsafe installation or state path
+
 - **WHEN** a chosen path has unsafe ancestors, cannot enforce private permissions (and is not under a Windows host-NTFS-ACL-verified sandbox root on `drvfs`), or overlaps an application-writable mount
 - **THEN** setup identifies the path and fails without modifying existing permissions or claiming completion
 
 #### Scenario: Host sandbox control and sibling paths stay isolated from state mounts
-- **WHEN** setup or a managed launch with `<host_root>` active selects a state directory that equals `<host_root>`, `<host_root>/hull-quartz`, or `<host_root>/shared`, or overlaps `machine.json`, `preferences.json`, `shared/mirrors/`, `shared/toolchains/`, or another wrapper's subtree
+
+- **WHEN** setup or a managed launch with `<host_root>` active selects a writable state directory that equals `<host_root>`, `<host_root>/hull-quartz`, or `<host_root>/shared`, or overlaps `machine.json`, `preferences.json`, `shared/mirrors/`, `shared/toolchains/`, `shared/acl/`, `shared/.agents`, or another wrapper's subtree
 - **THEN** validation fails before image preparation or container launch naming the conflicting path
 
 #### Scenario: Installed launcher core
+
 - **WHEN** setup completes an installation
 - **THEN** the release contains `launcher/core.sh` and `agent/launcher.sh` as protected files, and a managed launch refuses a release where either is writable by others
 
@@ -162,7 +167,7 @@ Setup SHALL inspect or prepare the runtime image and the additional components r
 
 ### Requirement: Persistent non-secret managed launch preferences
 
-Setup SHALL save versioned non-secret preferences (schema 3) and a managed launcher usable from any workspace without exports. Preferences and launcher code SHALL stay outside application-writable mounts and be validated before use. The launcher SHALL preserve arguments, stdin, terminal handling and the current directory. Direct invocation SHALL accept explicit runtime modes. An unset or empty effective mode SHALL select Pi's provider default, which needs the provider settings or gets setup guidance. The saved workspace scope SHALL apply only to session launches: host management commands such as `--hull-toolchain` and `--hull-mirror` SHALL reach the wrapper with their arguments unchanged.
+Setup SHALL save versioned non-secret preferences (schema 3) and a managed launcher usable from any workspace without exports. Preferences and launcher code SHALL stay outside application-writable mounts and be validated before use. The launcher SHALL preserve arguments, stdin, terminal handling and the current directory. Direct invocation SHALL accept explicit runtime modes. An unset or empty effective mode SHALL select Pi's provider default, which needs the provider settings or gets setup guidance. The saved workspace scope SHALL apply only to session launches: host management commands (`--hull-toolchain`, `--hull-mirror`, `--hull-acl`, `--hull-netlog` and `--hull-cache`) SHALL reach the wrapper unchanged, with the saved `runtime_dir` supplied for `--hull-netlog` and `--hull-cache`.
 
 #### Scenario: New terminal and workspace
 
@@ -221,6 +226,12 @@ Setup SHALL save versioned non-secret preferences (schema 3) and a managed launc
 
 - **WHEN** setup saved worktree scope and the operator invokes `--hull-mirror add` through the managed launcher
 - **THEN** the host management command checks that the import is outside the widened workspace and the session's writable state mounts
+
+#### Scenario: Cache command with saved worktree scope and offline mode
+
+- **WHEN** setup saved worktree scope and a custom `runtime_dir` (even in offline mode) and the operator invokes `--hull-cache list` through the managed launcher
+- **THEN** `--hull-cache` reaches the wrapper as the first argument without prepending `--hull-git-worktree`
+- **AND** the saved `runtime_dir` is supplied so retained `netlog` storage is included in inspection and pruning
 
 ### Requirement: Credential-preserving authentication assistance
 
@@ -619,22 +630,39 @@ When restricted setup needs a new guard, the rootless compiler SHALL be able to 
 - **AND** the previously active release stays selected
 
 ### Requirement: Setup labels wrapper-owned directories on SELinux hosts
-When the verified engine reports SELinux enabled, guided setup SHALL list in its plan the wrapper's state directories and toolchain library that lack a container-accessible label. When applying the basic plan or after explicit advanced apply consent, it SHALL give them the shared container label and report each change as a persistent preparation effect. Setup SHALL also label its own disposable smoke workspace, and SHALL never label operator workspaces.
+
+When the verified engine reports SELinux enabled, guided setup SHALL list and (on basic apply or explicit advanced consent) label with `container_file_t:s0` any wrapper state directories, toolchain library, existing toolchain state directories, and existing guest cache roots (`~/.cache/hull/projects` and `~/.cache/hull/mirror`) lacking a container-accessible label, reporting each change. Setup SHALL label its disposable smoke workspace and SHALL never label operator workspaces.
 
 #### Scenario: Fresh setup on an SELinux host
+
 - **WHEN** the engine reports SELinux enabled and the state directories and toolchain library are in a home where confined containers cannot write or map files
 - **THEN** the setup plan lists those directories for container labeling
 - **AND** during apply setup labels them before the smoke check, the smoke session can write its configuration directory, and the preparation effects list each labeled directory
 
+#### Scenario: Existing toolchain state and guest project cache labeled on SELinux
+
+- **WHEN** the engine reports SELinux enabled and existing toolchain state directories or `${XDG_CACHE_HOME:-$HOME/.cache}/hull/projects` exist without a container-accessible label
+- **THEN** the setup plan lists those directories for shared container labeling
+- **AND** during apply setup gives them `container_file_t:s0` and reports each labeled directory in the preparation effects
+
+#### Scenario: Existing trusted mirror cache labeled on SELinux
+
+- **WHEN** the engine reports SELinux enabled and `${XDG_CACHE_HOME:-$HOME/.cache}/hull/mirror` exists without a container-accessible label
+- **THEN** the setup plan lists that directory for shared container labeling
+- **AND** during apply setup gives it `container_file_t:s0` and reports it in the preparation effects
+
 #### Scenario: Directories already usable by containers
-- **WHEN** a state directory or the toolchain library already has the shared container label or lies on a filesystem mounted with a fixed context
+
+- **WHEN** a state directory, toolchain library, toolchain state directory, guest project cache root, or trusted mirror cache root already has the shared container label or lies on a filesystem mounted with a fixed context
 - **THEN** setup neither lists nor relabels it
 
 #### Scenario: Engine without SELinux
+
 - **WHEN** the engine reports SELinux disabled
 - **THEN** the plan lists no labeling and setup changes no label
 
 #### Scenario: Operator workspaces
+
 - **WHEN** setup prepares an installation
 - **THEN** no operator workspace or project directory is listed or labeled
 

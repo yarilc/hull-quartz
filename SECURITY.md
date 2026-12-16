@@ -70,18 +70,25 @@ Read-only state needs existing readable/traversable directories; the wrapper
 does not enforce their ownership/privacy, so confidentiality remains the
 caller's responsibility. Prefer native Linux storage enforcing Unix modes.
 
-Temporary stores are explicit, bounded, nosuid/nodev/noexec: /tmp and /var/tmp
-512 MiB each, the shared-state home 512 MiB, /run 32 MiB (not writable by the
-session user), npm cache 256 MiB by default. None persists after the session.
+Temporary stores are explicit, bounded, nosuid/nodev/noexec: /tmp 128 MiB,
+/var/tmp 64 MiB and /run 32 MiB (not writable by the session user) are RAM
+`tmpfs` mounts. The shared-state and read-only-state home is a fresh
+per-session directory on native Linux guest scratch storage, and `/hull-scratch`
+is an executable per-session scratch directory there. None of them persists
+after the session. `/hull-cache` (`noexec`) persists per project and state
+scope on native guest storage; in isolated mode `/hull-home/.npm` and
+`/hull-home/.cache` are backed by that project cache, never by the state
+directory.
 
 ### Persistent Compromise via Extensions and Skills ⚠️
 
-The directories `~/.pi` (which contains Pi extensions at
-`~/.pi/agent/extensions/`) and `~/.agents` (which contains skills at
-`~/.agents/skills/`) are **mounted read-write** by default.
+The directory `~/.pi` (which contains Pi extensions at
+`~/.pi/agent/extensions/`) is **mounted read-write** by default. Global skills
+in `~/.agents` are not mounted unless `HULL_QUARTZ_AGENTS_DIR` is exactly `1`,
+and then only read-only.
 
 This creates a **persistence vector**: a prompt-injected or compromised
-agent can write a malicious Pi extension or skill into these directories.
+agent can write a malicious Pi extension into this directory.
 Because these directories survive container rebuilds and image removal,
 the malicious code will be loaded on **all future Pi invocations** — both
 inside the container and, critically, when running `pi` natively on the
@@ -94,9 +101,11 @@ session files.
 
 **Mitigations:**
 
-- Set `HULL_QUARTZ_READONLY_STATE=1` to mount `~/.pi` and `~/.agents` **read-only**
-  when working with untrusted prompts or projects. This prevents the agent
-  from writing any files into these directories.
+- Set `HULL_QUARTZ_READONLY_STATE=1` to mount `~/.pi` **read-only** when
+  working with untrusted prompts or projects. This prevents the agent from
+  writing any files into this directory.
+- Leave `HULL_QUARTZ_AGENTS_DIR` unset unless the session needs the global
+  skills; even then they stay read-only.
 - Treat the agent as trusted with everything it can read and write. Do not
   expose it to untrusted content without read-only config.
 - Be aware that extensions in `~/.pi/agent/extensions/` have full access to
@@ -127,24 +136,21 @@ has read access and unrestricted egress.
 
 ### Host Git Config Exposure
 
-The file `~/.gitconfig` is not mounted by default. It is mounted read-only only
-with exact `HULL_QUARTZ_GITCONFIG=1`.
-Git configurations routinely contain:
+The file `~/.gitconfig` is never mounted. The former `HULL_QUARTZ_GITCONFIG`
+opt-in was removed and has no effect. Git configurations routinely contain:
 
 - Credential helper invocations (`credential.helper`)
 - URL-based authentication tokens (`[url "https://token@github.com/"]`)
 - `includePath` directives pointing at other host files
 - Signing keys references (`user.signingkey`)
 
-When it is opted in, a compromised agent can read the mounted `.gitconfig` and
-exfiltrate any embedded credentials over the unrestricted default network.
+Keeping it out of the session means a compromised agent cannot read those
+credentials.
 
 **Mitigations:**
 
-- Leave `HULL_QUARTZ_GITCONFIG` unset (the default) unless the session needs
-  the host Git configuration.
-- Consider creating a minimal gitconfig with only `user.name` and `user.email`
-  for use with the container.
+- Keep a repository's Git identity (`user.name`, `user.email`) in its
+  `.git/config`, which the workspace mount provides.
 - Keep `HULL_QUARTZ_NETWORK=offline` when working with untrusted content.
 
 ### Sensitive Working Directories

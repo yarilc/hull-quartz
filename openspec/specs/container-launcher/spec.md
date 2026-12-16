@@ -87,12 +87,17 @@ The runtime image SHALL have a single variant without optional image inputs. Ima
 
 ### Requirement: Retained runtime and secret controls
 
-The wrapper SHALL retain resource-limit overrides, read-only state, the opt-in read-only gitconfig, the bounded npm cache, and extra variable forwarding by name through `HULL_QUARTZ_ENV_VARS`. `EDITOR` and `VISUAL` SHALL be `nano` in every session. Secret values SHALL NOT appear in wrapper-generated argv or diagnostics. Restricted modes SHALL forward no inherited host proxy or CA variable. Provider mode SHALL forward only the selected profile's credential, offline none, and unrestricted mode only credentials listed in `HULL_QUARTZ_ENV_VARS`. Mirror mode SHALL automatically forward no provider credential.
+The wrapper SHALL retain resource-limit overrides, read-only state, the read-only global skills opt-in `HULL_QUARTZ_AGENTS_DIR`, and extra variable forwarding by name through `HULL_QUARTZ_ENV_VARS`. `EDITOR` and `VISUAL` SHALL be `nano` in every session. Secret values SHALL NOT appear in wrapper-generated argv or diagnostics. Restricted modes SHALL forward no inherited host proxy or CA variable. Provider mode SHALL forward only the selected profile's credential, offline none, and unrestricted mode only credentials listed in `HULL_QUARTZ_ENV_VARS`. Mirror mode SHALL automatically forward no provider credential.
 
 #### Scenario: Existing options and secret values
 
-- **WHEN** a caller selects custom limits and cache settings in unrestricted mode and forwards a dummy secret using `HULL_QUARTZ_ENV_VARS`
+- **WHEN** a caller selects custom limits and the global skills opt-in in unrestricted mode and forwards a dummy secret using `HULL_QUARTZ_ENV_VARS`
 - **THEN** the session receives the intended settings and the secret by name, while recorded argv and diagnostics contain the variable name without its secret value and cannot override the selected session connection
+
+#### Scenario: Removed gitconfig and npm cache settings
+
+- **WHEN** `HULL_QUARTZ_GITCONFIG=1` or any `HULL_QUARTZ_NPM_CACHE_SIZE` value is set, with or without `~/.gitconfig`
+- **THEN** the launch mounts no host gitconfig and no npm cache `tmpfs`, and produces no notice
 
 #### Scenario: Removed network selection
 
@@ -180,7 +185,7 @@ README, SECURITY.md, CONTRIBUTING.md, and wrapper help SHALL describe identity, 
 
 ### Requirement: Common variable names
 
-Wrapper settings SHALL use the `HULL_QUARTZ_` prefix, including `HULL_QUARTZ_IMAGE`, `HULL_QUARTZ_MEMORY_LIMIT`, `HULL_QUARTZ_CPU_LIMIT`, `HULL_QUARTZ_PIDS_LIMIT`, `HULL_QUARTZ_RUN_TIMEOUT`, `HULL_QUARTZ_ALLOW_UNSAFE_WORKSPACE`, `HULL_QUARTZ_ENV_VARS`, `HULL_QUARTZ_READONLY_STATE` and `HULL_QUARTZ_GITCONFIG`. Exact `HULL_QUARTZ_PODMAN=1` SHALL fail with migration guidance; other values of `HULL_QUARTZ_PODMAN`, `HULL_QUARTZ_PODMAN_SOCKET`, and earlier names SHALL have no effect and SHALL produce no notice.
+Wrapper settings SHALL use the `HULL_QUARTZ_` prefix, including `HULL_QUARTZ_IMAGE`, `HULL_QUARTZ_MEMORY_LIMIT`, `HULL_QUARTZ_CPU_LIMIT`, `HULL_QUARTZ_PIDS_LIMIT`, `HULL_QUARTZ_RUN_TIMEOUT`, `HULL_QUARTZ_ALLOW_UNSAFE_WORKSPACE`, `HULL_QUARTZ_ENV_VARS`, `HULL_QUARTZ_READONLY_STATE` and `HULL_QUARTZ_AGENTS_DIR`. Exact `HULL_QUARTZ_PODMAN=1` SHALL fail with migration guidance; other values of `HULL_QUARTZ_PODMAN`, `HULL_QUARTZ_PODMAN_SOCKET`, the removed `HULL_QUARTZ_GITCONFIG` and `HULL_QUARTZ_NPM_CACHE_SIZE`, and earlier names SHALL have no effect and SHALL produce no notice.
 
 #### Scenario: Earlier name alone
 

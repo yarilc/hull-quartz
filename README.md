@@ -76,11 +76,12 @@ hull-quartz
 | Add or list dependency mirror profiles | `hull-quartz --hull-mirror add <profile.json>` / `list` |
 | Grant this project read-only web access | `hull-quartz --hull-acl add <rule>` / `list` / `remove <id>` |
 | Show the session traffic log | `hull-quartz --hull-netlog [--follow] [--session <n>] [--json]` |
+| Inspect or prune guest cache and scratch | `hull-quartz --hull-cache list` / `prune <targets...>` |
 | Run basic setup or refresh after an update | `hull-quartz --hull-setup` (Windows: `.\hull-quartz.ps1 --hull-install`) |
 | Choose networking, paths and other setup options | `hull-quartz --hull-advanced-setup` |
 | Show the installed product version | `hull-quartz --hull-version` |
 | Show all options and environment variables | `hull-quartz --hull-help` |
-| Show the subcommands of a management command | `hull-quartz --hull-toolchain help` (also `--hull-mirror`, `--hull-acl`, `--hull-netlog`) |
+| Show the subcommands of a management command | `hull-quartz --hull-toolchain help` (also `--hull-mirror`, `--hull-acl`, `--hull-netlog`, `--hull-cache`) |
 
 The runtime image no longer includes the OpenSpec CLI, and sessions no longer share the host's `~/.config/openspec`. To keep using OpenSpec, add the OpenSpec toolchain from the [`openspec-toolchain`](docs/toolchains.md#standalone-toolchain-repositories) kit; its configuration then persists as [toolchain state](docs/toolchains.md#toolchain-state). Copy an existing configuration by hand if you want it, into `<area>/openspec/.config/openspec/` as described by the host layout in [toolchain state](docs/toolchains.md#toolchain-state): for example `~/.config/hull-toolchain-state/openspec/.config/openspec/` on native Linux, below `${HOME}/.config/hull/shared/.config/hull-toolchain-state` on macOS and Windows Podman Machine hosts.
 
@@ -126,11 +127,19 @@ launchers (`hull-quartz.sh` on macOS and `hull-quartz.ps1` on Windows) also
 forward variables listed in `native.forwarded_env` under the shared blocklist;
 list any additional variables in `HULL_QUARTZ_ENV_VARS`.
 
-On Linux, Pi reads `~/.pi` and `~/.agents` in shared mode. On desktop
-Podman Machines the shared defaults are `hull-quartz/config` and
-`shared/.agents` under the verified host sandbox root. Isolated mode uses
-`hull-quartz/state` on desktop. Set `HULL_QUARTZ_CONFIG_DIR` to an
-eligible absolute configuration path in shared mode.
+On Linux, Pi reads `~/.pi` in shared mode. On desktop Podman Machines the
+shared default is `hull-quartz/config` under the verified host sandbox root.
+Isolated mode uses `hull-quartz/state` on desktop. Set
+`HULL_QUARTZ_CONFIG_DIR` to an eligible absolute configuration path in shared
+mode.
+
+Global skills are not mounted by default. Exact `HULL_QUARTZ_AGENTS_DIR=1`
+mounts `~/.agents`, or `shared/.agents` under the host sandbox root on
+desktop, read-only at `/hull-home/.agents`; repository `.agents/skills` stay
+available through the workspace. Pi's npm cache stays in the session's guest
+scratch home, or in the project's guest cache in isolated mode. The host
+`~/.gitconfig` is never mounted, so keep a repository's Git identity in its
+`.git/config`.
 
 ## Guides
 
@@ -145,4 +154,4 @@ eligible absolute configuration path in shared mode.
 
 **Contracts & maintainers:** [Setup reference](docs/setup.md) · [Network contract](docs/network-contract.md) · [Validation record](docs/validation.md)
 
-Shared components and user guides adopted from `hull-core` `hull-ref-17`.
+Shared components and user guides adopted from `hull-core` `hull-ref-18`.

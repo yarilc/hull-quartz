@@ -2,9 +2,11 @@
 
 The launcher behavior is tested once, for every wrapper, by the shared
 tests/test_launcher.py against fixture agent parts. These cases cover what only
-Pi's own profile and agent part show: the hooks (help, YOLO notice, gitconfig,
-npm cache, PI_VERSION), the fixed restricted settings and the provider key that
-follows the selected policy profile.
+Pi's own profile and agent part show: the hooks (help, YOLO notice, provider,
+PI_VERSION), the storage Pi no longer owns (no host gitconfig, no npm tmpfs, the
+core's read-only global-skills opt-in and isolated npm guest cache), the fixed
+restricted settings and the provider key that follows the selected policy
+profile.
 """
 import itertools
 import json
@@ -56,6 +58,17 @@ class WrapperTests(unittest.TestCase):
         self.env = {'PATH': str(self.bin) + ':' + os.environ['PATH'], 'HOME': str(self.home),
                     'HULL_QUARTZ_NETWORK': 'unrestricted', 'HULL_QUARTZ_MAINTENANCE': '1',
                     'FAKE_LABEL_HASH': LABEL_HASH, 'FAKE_LOG': str(self.log)}
+        fstype = subprocess.run(['findmnt', '-n', '-o', 'FSTYPE', '-T', str(self.base)],
+                                text=True, capture_output=True).stdout.strip()
+        if fstype in ('virtiofs', 'drvfs', '9p', 'vboxsf', 'fuse.osxfs'):
+            # The core keeps guest cache and scratch off host shares, as the reference's test_wrapper.py does.
+            native_tmp = tempfile.TemporaryDirectory(prefix='hull-quartz-native-')
+            self.addCleanup(native_tmp.cleanup)
+            native_base = Path(native_tmp.name)
+            (native_base / 'cache').mkdir(mode=0o700)
+            (native_base / 'state').mkdir(mode=0o700)
+            self.env['XDG_CACHE_HOME'] = str(native_base / 'cache')
+            self.env['XDG_STATE_HOME'] = str(native_base / 'state')
 
     def run_wrapper(self, *args, wrapper=WRAPPER, **env):
         self.log.unlink(missing_ok=True)
@@ -81,7 +94,8 @@ class WrapperTests(unittest.TestCase):
 
     @staticmethod
     def stable(create):
-        return [a for a in create if '.cid' not in a and '.session=' not in a]
+        # Per-session guest scratch paths (the home and /hull-scratch) differ between launches.
+        return [a for a in create if '.cid' not in a and '.session=' not in a and '/scratch/session.' not in a]
 
     def toolchain_index(self, entries):
         sys.path.insert(0, str(ROOT / 'setup'))
@@ -117,10 +131,13 @@ class WrapperTests(unittest.TestCase):
                                 text=True, capture_output=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
         for text in ('HULL_QUARTZ_YOLO', 'no tool-approval', 'container is the only boundary',
-                     "Pi's --approve trusts project-local files", 'HULL_QUARTZ_PROVIDER', 'HULL_QUARTZ_GITCONFIG',
-                     'HULL_QUARTZ_NPM_CACHE_SIZE', 'default: 256M', 'docs/providers.md', '/login',
-                     'HULL_QUARTZ_ENV_VARS', 'PI_OFFLINE=1, PI_SKIP_VERSION_CHECK=1', 'pi: ', *SAMPLE_HOSTS):
+                     "Pi's --approve trusts project-local files", 'HULL_QUARTZ_PROVIDER', 'docs/providers.md',
+                     '/login', 'HULL_QUARTZ_ENV_VARS', 'PI_OFFLINE=1, PI_SKIP_VERSION_CHECK=1', 'pi: ',
+                     *SAMPLE_HOSTS):
             self.assertIn(text, result.stdout)
+        for removed in ('HULL_QUARTZ_GITCONFIG', 'HULL_QUARTZ_NPM_CACHE_SIZE'):
+            self.assertNotIn(removed, result.stdout)
+        self.assertEqual(result.stdout.count('HULL_QUARTZ_AGENTS_DIR'), 1)
         self.assertLess(result.stdout.index('HULL_QUARTZ_NETWORK'), result.stdout.index('HULL_QUARTZ_YOLO'))
         self.assertFalse(self.log.exists())
         self.assertEqual(sorted(p.name for p in self.home.iterdir()), [])
@@ -141,57 +158,75 @@ class WrapperTests(unittest.TestCase):
                 result = self.run_fresh(HULL_QUARTZ_YOLO=value)
                 self.assert_refused_before_engine(result, 'HULL_QUARTZ_YOLO')
 
-    def test_gitconfig_requires_the_exact_opt_in(self):
+    def test_host_gitconfig_is_never_mounted(self):
         target = self.base / 'dotfiles' / 'gitconfig'
         target.parent.mkdir()
         target.write_text('[user]\n name = Test\n')
         (self.home / '.gitconfig').symlink_to(target)
-        for value in (None, 'true', 'yes', '', '0', '01'):
+        # The former opt-in has no effect, valid or not, and needs no file.
+        for value in (None, '1', 'true', '', '01'):
             with self.subTest(value=value):
                 result = self.run_wrapper(**({} if value is None else {'HULL_QUARTZ_GITCONFIG': value}))
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertFalse(any('.gitconfig' in a for a in self.agent_create()))
+                create = self.agent_create()
+                self.assertFalse(any('gitconfig' in a for a in create), create)
                 self.assertNotIn('gitconfig', result.stderr)
+        (self.home / '.gitconfig').unlink()
         result = self.run_wrapper(HULL_QUARTZ_GITCONFIG='1')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(f'{target}:/hull-home/.gitconfig:ro', self.options(self.agent_create(), '--volume'))
+        self.assertFalse(any('gitconfig' in a for a in self.agent_create()))
 
-    def test_gitconfig_opt_in_without_a_regular_file(self):
-        result = self.run_wrapper(HULL_QUARTZ_GITCONFIG='1')
-        self.assert_refused_before_engine(result, 'HULL_QUARTZ_GITCONFIG=1', f'{self.home}/.gitconfig')
-        (self.home / '.gitconfig').mkdir()
-        result = self.run_wrapper(HULL_QUARTZ_GITCONFIG='1')
-        self.assert_refused_before_engine(result, 'HULL_QUARTZ_GITCONFIG=1')
-        (self.home / '.gitconfig').rmdir()
-        (self.home / '.gitconfig').symlink_to(self.base / 'missing')
-        result = self.run_wrapper(HULL_QUARTZ_GITCONFIG='1')
-        self.assert_refused_before_engine(result, 'HULL_QUARTZ_GITCONFIG=1')
-        (self.home / '.gitconfig').unlink()
-        colon = self.base / 'dot:files'
-        colon.write_text('[user]\n name = Test\n')
-        (self.home / '.gitconfig').symlink_to(colon)
-        result = self.run_wrapper(HULL_QUARTZ_GITCONFIG='1')
-        self.assert_refused_before_engine(result, 'HULL_QUARTZ_GITCONFIG=1', 'colon', str(colon))
-
-    def test_npm_cache_tmpfs(self):
-        for size, expected in ((None, '256M'), ('', '256M'), ('1g', '1g'), ('64k', '64k')):
+    def test_npm_cache_is_no_longer_a_tmpfs(self):
+        # The guest-scratch home holds the npm cache; the former size setting changes nothing.
+        for size in (None, '1g', 'lots'):
             with self.subTest(size=size):
                 result = self.run_wrapper(**({} if size is None else {'HULL_QUARTZ_NPM_CACHE_SIZE': size}))
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertIn(f'/hull-home/.npm:rw,noexec,nosuid,nodev,mode=0700,U,size={expected}',
-                              self.options(self.agent_create(), '--tmpfs'))
-        for size in ('lots', '0M', '256', '-1g', '1t', '1000000m'):
-            with self.subTest(invalid=size):
-                result = self.run_fresh(HULL_QUARTZ_NPM_CACHE_SIZE=size)
-                self.assert_refused_before_engine(result, 'HULL_QUARTZ_NPM_CACHE_SIZE')
+                create = self.agent_create()
+                self.assertFalse(any('/hull-home/.npm' in a for a in self.options(create, '--tmpfs')), create)
+                self.assertFalse(any(':/hull-home/.npm:' in a for a in self.options(create, '--volume')), create)
+                self.assertNotIn('NPM_CACHE_SIZE', result.stderr)
 
-    def test_npm_cache_below_an_isolated_home(self):
+    def test_npm_cache_below_an_isolated_home_uses_the_guest_cache(self):
         state = self.base / 'isolated'
-        result = self.run_wrapper(HULL_QUARTZ_STATE_DIR=str(state))
+        cache_root = Path(self.env.get('XDG_CACHE_HOME') or self.home / '.cache') / 'hull/projects'
+        result = self.run_wrapper(HULL_QUARTZ_STATE_DIR=str(state), HULL_QUARTZ_NPM_CACHE_SIZE='1g')
         self.assertEqual(result.returncode, 0, result.stderr)
         create = self.agent_create()
-        self.assertIn(f'{state}:/hull-home:rw', self.options(create, '--volume'))
-        self.assertIn('/hull-home/.npm:rw,noexec,nosuid,nodev,mode=0700,U,size=256M', self.options(create, '--tmpfs'))
+        volumes = self.options(create, '--volume')
+        self.assertIn(f'{state}:/hull-home:rw', volumes)
+        npm = [v for v in volumes if ':/hull-home/.npm:' in v]
+        self.assertEqual(len(npm), 1, volumes)
+        source, _, options = npm[0].split(':')
+        self.assertTrue(Path(source).is_relative_to(cache_root), npm)
+        self.assertEqual(Path(source).name, 'home-npm')
+        self.assertEqual(options.split(',')[:4], ['rw', 'nosuid', 'nodev', 'noexec'])
+        self.assertFalse(any('/hull-home/.npm' in a for a in self.options(create, '--tmpfs')), create)
+        self.assertFalse((state / '.npm').is_dir() and any((state / '.npm').iterdir()))
+
+    def test_global_skills_require_exact_opt_in_and_are_read_only(self):
+        (self.home / '.agents').mkdir()
+        (self.home / '.agents/sentinel').write_text('readonly')
+        for value in (None, 'true', 'yes', '', '0', '01'):
+            with self.subTest(value=value):
+                result = self.run_wrapper(**({} if value is None else {'HULL_QUARTZ_AGENTS_DIR': value}))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertFalse(any('.agents' in a for a in self.options(self.agent_create(), '--volume')))
+        real = self.home / 'agents-real'
+        (self.home / '.agents').rename(real)
+        (self.home / 'link').symlink_to(real)
+        (self.home / '.agents').symlink_to(self.home / 'link')
+        for env in ({}, {'HULL_QUARTZ_STATE_DIR': str(self.base / 'isolated')}):
+            with self.subTest(env=env):
+                result = self.run_wrapper(HULL_QUARTZ_AGENTS_DIR='1', **env)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                volumes = self.options(self.agent_create(), '--volume')
+                self.assertIn(f'{real}:/hull-home/.agents:ro,nosuid,nodev', volumes)
+                self.assertEqual(len([v for v in volumes if ':/hull-home/.agents:' in v]), 1, volumes)
+
+    def test_missing_global_skills_stops_before_the_engine(self):
+        result = self.run_fresh(HULL_QUARTZ_AGENTS_DIR='1')
+        self.assert_refused_before_engine(result, 'HULL_QUARTZ_AGENTS_DIR=1 requires an existing directory')
 
     def test_pi_version_from_the_installation(self):
         # Former Bun variables change nothing: PI_VERSION is the only build argument.
@@ -423,7 +458,8 @@ class RestrictedTests(WrapperTests):
         request.write_text('{}')
         request.chmod(0o600)
         self.project = project
-        result = self.run_offline('--hull-qualify-probe', HULL_QUARTZ_YOLO='1',
+        # The probe's guest storage must stay below the fixture home, as in the reference's test_launcher.py.
+        result = self.run_offline('--hull-qualify-probe', HULL_QUARTZ_YOLO='1', XDG_CACHE_HOME='', XDG_STATE_HOME='',
                                   HULL_QUARTZ_STATE_DIR=str(phase / 'state'),
                                   HULL_QUARTZ_QUALIFICATION_INPUT=str(request), HOME=str(home))
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -434,10 +470,11 @@ class RestrictedTests(WrapperTests):
     # The unrestricted cases of the parent class run once, there.
     test_help_documents_the_agent_variables_and_the_provider_hosts = None
     test_yolo_notice_only_for_enabled_values = None
-    test_gitconfig_requires_the_exact_opt_in = None
-    test_gitconfig_opt_in_without_a_regular_file = None
-    test_npm_cache_tmpfs = None
-    test_npm_cache_below_an_isolated_home = None
+    test_host_gitconfig_is_never_mounted = None
+    test_npm_cache_is_no_longer_a_tmpfs = None
+    test_npm_cache_below_an_isolated_home_uses_the_guest_cache = None
+    test_global_skills_require_exact_opt_in_and_are_read_only = None
+    test_missing_global_skills_stops_before_the_engine = None
     test_pi_version_from_the_installation = None
     test_unrestricted_sessions_get_no_restricted_settings_or_unlisted_keys = None
     test_revision_input_change_requires_runtime_image_rebuild = None
