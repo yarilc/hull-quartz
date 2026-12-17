@@ -209,18 +209,19 @@ session gets a private, session-owned rootless Podman engine
 (`CONTAINER_HOST=tcp://127.0.0.1:2375` and `DOCKER_HOST`) inside the session's
 own network namespace. The engine shares the session's network boundary:
 offline blocks external egress, mirror permits approved dependency reads, and
-provider also permits approved CONNECT destinations. The engine
-mounts only the session workspace and the library's read-only image store
-(`.images`), carries no secrets or state mounts, and is removed with its
-writable storage when the session ends. Its fixed hardening exceptions are
-limited to `SETUID`, `SETGID`, `SYS_CHROOT`, and startup-only `CHOWN` (declared
-in `io.containers.capabilities`), `/dev/fuse`, `/dev/net/tun`, unmasked procfs,
-disabled SELinux labelling, and a derived seccomp profile adding `sethostname`
-and `setdomainname`; after delegating its cgroup subtree on eligible hosts, all
-running engine processes execute as the unprivileged `podman` user. Because a
-session joining the engine's network namespace receives a read-only bind-mount
-of host `/sys` from Podman, host interface names appear in `/sys/class/net`
-while the network namespace retains only loopback (`/proc/net/dev`).
+provider also permits approved CONNECT destinations. The engine mounts only the
+session workspace and the library's read-only image store (`.images`), carries
+no secrets or state mounts, and is removed with its writable storage when the
+session ends. Its fixed hardening exceptions are limited to `SETUID`, `SETGID`,
+`SYS_CHROOT`, and startup-only `CHOWN` (declared in
+`io.containers.capabilities`), `/dev/net/tun` (no FUSE device), unmasked
+procfs, disabled SELinux labelling, and a derived seccomp profile adding
+`sethostname` and `setdomainname`; after delegating its cgroup subtree on
+eligible hosts, all running engine processes execute as the unprivileged
+`podman` user. Because a session joining the engine's network namespace
+receives a read-only bind-mount of host `/sys` from Podman, host interface
+names appear in `/sys/class/net` while the network namespace retains only
+loopback (`/proc/net/dev`).
 
 ### Owned Cleanup and Residual Resources
 

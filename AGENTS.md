@@ -78,7 +78,7 @@ safe from cleanup.
   `test_mirror_profiles.py`, `test_acl.py`, `test_netlog.py`,
   `guard_terminal_probe.py`, `windows/shim_tests.ps1` and their fixtures)
   are copied unchanged from
-  `hull-core` at tag `hull-ref-18`. Never edit them here, and never
+  `hull-core` at tag `hull-ref-19`. Never edit them here, and never
   add a profile identifier (`hull-quartz`, `anthropic`, `openai`, `openrouter`,
   `opencode`) to them; fix a defect in `hull-core` first, then copy the
   files again and update `tests/test_reference_copy.py`.
@@ -247,7 +247,7 @@ changes.
   `--privileged` or SELinux relabeling.
 - Validate `HULL_QUARTZ_MEMORY_LIMIT` (4g), `HULL_QUARTZ_CPU_LIMIT` (2),
   `HULL_QUARTZ_PIDS_LIMIT` (512) and `HULL_QUARTZ_RUN_TIMEOUT` before engine
-  queries with the hull-amber `hull-ref-18` rules; request each budget
+  queries with the hull-amber `hull-ref-19` rules; request each budget
   only when the engine delegates its cgroup v2 controller
   (`Host.CgroupControllers`), announce unenforced ones, never require host
   changes to delegate them, and start a session only when enforced budgets
