@@ -48,7 +48,7 @@ The wrapper SHALL refuse to mount a sensitive directory as the writable workspac
 
 #### Scenario: Windows folders in another letter case
 
-- **WHEN** the physical mount source is `/mnt/c/users/YARI` or `/mnt/C/PROGRAM FILES`
+- **WHEN** the physical mount source is `/mnt/c/users/operator` or `/mnt/C/PROGRAM FILES`
 - **THEN** the wrapper refuses it like the canonical spelling
 
 #### Scenario: Project below a Windows profile
