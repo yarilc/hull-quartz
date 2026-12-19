@@ -762,7 +762,7 @@ When the verified engine does not delegate the `pids` controller and the engine 
 
 ### Requirement: Restricted sessions run the application under a confined init
 
-After confinement, the guard SHALL run the application as its child in a new process group that becomes the controlling terminal's foreground group, forward the termination and user signals it receives to the application, reap orphaned processes, and exit with the application's status, or 128 plus the signal number when a signal ended it. The waiting guard SHALL keep no proxy channel and no standard input or output.
+After confinement, the guard SHALL run the application as its child in a new process group that becomes the controlling terminal's foreground group, forward the termination and user signals it receives to the application, reap orphaned processes, and exit with the application's status, or 128 plus the signal number when a signal ended it. The waiting guard SHALL be non-dumpable and SHALL keep no proxy channel and no standard input or output.
 
 #### Scenario: Interrupt from the terminal
 
@@ -788,6 +788,7 @@ After confinement, the guard SHALL run the application as its child in a new pro
 
 - **WHEN** the application runs
 - **THEN** the waiting guard runs under the same Landlock and seccomp restrictions and holds neither the provider's proxy channel nor standard input and output
+- **AND** the application cannot list the waiting guard's descriptors or open its memory
 
 ### Requirement: Mirror request visibility disclosure
 

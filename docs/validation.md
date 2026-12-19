@@ -1,5 +1,52 @@
 # Validation evidence
 
+## Adoption of `hull-ref-20`: 2026-12-19
+
+**Adopted.** `hull-core` tag `hull-ref-20`, commit `1c2859840711160633d319274258df359e025ba0`, from `hull-ref-19`. `tools/propagate.py` copied 15 shared files: `.github/scripts/package_release.py`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `launcher/engine/Containerfile`, `network/Containerfile`, `network/README.md`, `network/control.py`, `network/guard-build.Containerfile`, `tests/test_alignment.py`, `tests/test_guard.py`, `tests/test_launcher.py`, `tests/test_platform.py`, `tests/test_release_packaging.py`, `tests/test_setup.py` and `.github/scripts/privacy.py`. The privacy gate `.github/scripts/privacy.py` is new in this wrapper. The `tests/test_reference_copy.py` manifest moved to the tag, `README.md` was re-rendered from `hull-core`'s templates, and the tag references in `AGENTS.md`, `CONTRIBUTING.md`, `docs/setup.md` and `docs/network-contract.md` moved to `hull-ref-20`. The 39 commit-pinned record links of `docs/network-contract.md` were kept unchanged.
+
+**Evidence.** The [reference validation](https://github.com/yarilc/hull-core/blob/1c2859840711160633d319274258df359e025ba0/docs/validation.md#release-hull-ref-20-2026-12-19) lists the changes the tag carries and holds the reference's checks of the shared files, with its runner modes. The adoption checklist used map SHA-256 `8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608`.
+
+**Wrapper edits.** None. The two `AGENTS.md` lines that name `.github/scripts/privacy.py` belong to the family block, and they are correct now that the file exists. `migration_notes()` returns `[]`.
+
+**Specs.** The archived change `2026-12-19-adopt-hull-ref-20` synced `network-egress` with `fix-non-dumpable-guard-tests`. In "Restricted sessions run the application under a confined init", the waiting guard is non-dumpable, and the "Confined supervisor" scenario adds that the application cannot list the waiting guard's descriptors or open its memory. The block starts from this wrapper's text, which already carried the reference's wording, and keeps every scenario.
+
+**Session.** Linux `aarch64`, Python 3.11.2, private `0700` workspace-mounted `HULL_TEST_TMPDIR` (`/tmp` is `noexec`). One Claude Haiku subagent ran a prepared script with its own log: the unit triad, `legacy-names.py`, `git diff --check`, the tagged render check, `openspec validate --specs --strict` against `main`'s warnings, the packaging dry-run at the adoption commit and the privacy check of the branch. Its report was checked against its log, and none of these checks used the container engine.
+
+The runner modes ran serially in the main session, on the session's TCP-connected Podman 6.2.0 engine, by the method of the reference's "Release `hull-ref-20`" record:
+
+- `--hull-build` refuses a TCP engine, so `localhost/hull-quartz:latest` was built with `podman build --format docker` and the launcher's `build-inputs-hash` label `d8e2ebc22591e0a8c585cacbed3cf6b18c51045bdd4a5da1210b496371ed8bd4`: image `16f042213607e7b2db5048dd69071f06314ef23bf1243c61dd0ea857c041ed21`, `arm64`. The guard toolchain `localhost/hull-quartz-guard-toolchain:development` was built from `network/guard-build.Containerfile` on Alpine 3.25.1: image `4dcdcb7b36995d7e7bf69f8de738ec627599fac002081496fe102d461f7c0964`.
+- A scratch copy of `tests/run-runtime.sh` ran from the checkout's absolute path and as the engine user (`--user 1000:1000`), because the session UID 501 cannot write the engine-owned test volume. It also bound the engine's own Unix socket, `/run/user/1000/podman/podman.sock`, in place of the lines that ask a Unix `CONTAINER_HOST` or the session user's socket for its path and rootless state: the session reaches its rootless engine over TCP. The runner image is built from `tests/Containerfile.runner` on each run. No other line changed.
+- A sampler counted the running containers every second. No run had more than two: the runner and one test container.
+
+**Failures not caused by the adoption.** The runner modes found two defects in this wrapper's runtime tests. `test_unrestricted_fresh_setup_and_shell` and `test_build_context_excludes_sensitive_and_unknown_inputs` fail the same way on a worktree of `main` (`72b3cb4`, before the adoption) with the same runtime image: the adoption changes no image input and no wrapper test. `test_wrapper_built_runtime_passes_the_staleness_check` gives setup the same answers.
+
+- `test_setup_runtime.py` answers `n` to "Run Pi pi sign-in now?". Setup accepts only `yes` or `no` ("Choose one of: yes, no") and asks again, so the PTY waits until its 180-second timeout.
+- The runtime image declares `SHELL ["/bin/bash", "-o", "pipefail", "-c"]`, which the docker-format build keeps, as `--hull-build` builds it. In `test_build_context_excludes_sensitive_and_unknown_inputs`, the pipeline `python3 /context/network/relay.py 2>&1 | grep -Fx ...` therefore fails on the relay's expected non-zero exit, although `grep` printed the expected line.
+
+| Check | Result |
+| --- | --- |
+| `HULL_TEST_TMPDIR=<private directory> python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile` | Passed: 63 tests, none skipped. |
+| `python3 -I ../hull-core/tools/legacy-names.py .` | Passed. |
+| `bash tests/run-runtime.sh --setup-runtime`, the two unrestricted cases | Failed, not caused by the adoption. `test_unrestricted_fresh_setup_and_shell` and `test_wrapper_built_runtime_passes_the_staleness_check` reached "Sandbox: ready", then stopped at the sign-in prompt (`PTY completion timeout` after 180 seconds). |
+| `bash tests/run-runtime.sh --qualification`, 50 of 56 cases | Passed, none skipped: the 48 `QualificationContracts` cases, and `test_ordinary_report_check_interruption_preserves_shutdown_budget` and `test_record_publication_is_atomic_and_refuses_unsafe_paths`, the two `QualificationRuntime` cases the reference ran. |
+| `bash tests/run-runtime.sh --wrapper` | Passed: 16 tests, none skipped. |
+| `bash tests/run-runtime.sh --network`, `NetworkRuntimeInstallation` | `test_checkout_installation_holds_every_qualified_file` passed. |
+| Unavailable in the session | `bash tests/run-runtime.sh -k SessionEngineTests` (6 cases), the other `--setup-runtime` cases (`test_fresh_provider_new_terminal_rerun_offline_and_failed_update`, `test_mirror_setup_and_new_terminal_launch` and `test_provider_pi_transcript`), the other six `QualificationRuntime` cases of `--qualification` and the 6 `NetworkRuntime` cases of `--network`. They need at least three containers at once, and the session runs at most two: the runner beside a session and its engine, the restricted setup's qualification, the qualification peer and probe, and the guarded proxy and agent. The session engine also never reached readiness in this session (`newuidmap`), as the reference's record states. |
+| Beyond the checklist: `bash tests/run-runtime.sh`, 15 of 19 `RuntimeTests` cases | 14 passed and none skipped. `test_build_context_excludes_sensitive_and_unknown_inputs` failed, not caused by the adoption (see above). Not run, because each needs a third container at once: `test_concurrent_reservation_with_stopped_container`, `test_process_rlimit_counts_per_container`, `test_containerized_caller_and_leftover_delegation_refusal` and `test_toolchain_library_sources_environment_and_read_only_mount`. |
+| Reference renderer, `--check --target ../hull-quartz --tag hull-ref-20` | Passed. |
+| `git diff --check` | Passed, between `main` and the adoption commit, and on the working tree. |
+| Strict validation of `adopt-hull-ref-20` | Valid, with no warnings. The archive's proposal check warned that the Why section exceeded 1000 characters, and it was shortened to 745 characters before the commit. |
+| `openspec validate --specs --strict` after the archive | No errors. 30 warnings in 10 of 17 specs, the same requirements and messages as on `main`: all for requirement text that already exceeded 500 characters. |
+| CI-equivalent packaging dry-run at adoption commit `9e5672e11a636f76fae06eed261cb102427316e0` | Passed (`--source-repository yarilc/hull-quartz`, `--source-revision 9e5672e11a636f76fae06eed261cb102427316e0`, `SOURCE_DATE_EPOCH=1797715842`, `sha256sum -c SHA256SUMS` OK). `Verified hull-quartz-v1.1.0.tar.gz and hull-quartz-v1.1.0.zip (91 files): identical trees, manifest complete, --hull-version and --hull-help passed`. The temporary archives were removed. |
+| `python3 -I .github/scripts/privacy.py check --ref refs/heads/adopt-hull-ref-20` | Passed. |
+
+Follow-up after closure:
+
+- Push this adoption only after the reference's push gate holds: the recheck of the proxy base at or after 2026-12-20T23:07:22Z (pending). If the recheck fails, the adoption is repeated with the corrected reference, as `hull-core`'s "Release `hull-ref-20`" record describes.
+- Open a `hull-quartz` change that fixes the two runtime test defects above, then rerun `--setup-runtime` and `test_build_context_excludes_sensitive_and_unknown_inputs` (pending).
+- On WSL or the native Linux host, from `hull-core`: `bash tools/adoption-run.sh ../hull-quartz hull-ref-19 hull-ref-20` (pending). It runs the runner modes in full, including those unavailable here.
+- On each host where this wrapper is installed (pending): rerun `--hull-setup`, because the proxy, engine and guard images change, then confirm restricted qualification.
+
 ## Adoption of `hull-ref-19`: 2026-12-17
 
 **Adopted.** `hull-core` tag `hull-ref-19`, commit `7d06d4ec04ba8ab26c66ad04331ae48375f28502`, from `hull-ref-18`. `tools/propagate.py` copied 10 shared files: `launcher/engine/Containerfile`, `launcher/engine/storage.conf`, `network/qualify.py`, `setup/engine.py`, `setup/setup.py`, `setup/toolchains.py`, `tests/test_engine.py`, `tests/test_qualification.py`, `tests/test_setup.py` and `tests/test_toolchains.py`. The `tests/test_reference_copy.py` manifest moved to the tag, `README.md` and `docs/toolchains.md` were re-rendered from `hull-core`'s templates, and the tag references in `AGENTS.md`, `CONTRIBUTING.md`, `docs/setup.md` and `docs/network-contract.md` moved to `hull-ref-19`. The 13 commit-pinned record links of `docs/network-contract.md` were kept unchanged.
