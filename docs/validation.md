@@ -1,5 +1,54 @@
 # Validation evidence
 
+## Agent CLI update (2026-12-20)
+
+One update check at 2026-12-20T01:29Z covered the six agent CLIs of the family,
+under the admission policy in `hull-core` `docs/propagation.md` ("Updating pinned
+upstream inputs"). This record holds this wrapper's input. OpenCode
+(`hull-slate`) and Antigravity (`hull-cobalt`) were held: each has a younger
+release under 36 hours whose fixes may touch the candidate.
+
+| Input | Current pin | Releases after the pin (publication time, source) | Excluded (condition, source read) | Decision | Pending (candidate at) |
+| --- | --- | --- | --- | --- | --- |
+| Pi (`@earendil-works/pi-coding-agent`) | `1.8.0` | `1.9.0` (12-09T21:11Z GitHub), `1.9.1` (12-10T21:52Z), `1.10.0` (12-11T22:25Z npm, 12-11T22:48Z GitHub release) | none. The release notes of `1.9.0` to `1.10.0` were read: no hotfix | admit `1.10.0` | none |
+
+- **Runtime:** `engines.node` stays `>=22.19.0`; the image base runs Node.js
+  `v22.24.0`.
+- **Static inventory:** the provider key variables of `env-api-keys` are
+  identical, and no provider host is new. The provider library adds the Google
+  sign-in hosts of `/login google-ai-ultra` (`1.9.0`). The `pi` profile does not
+  allow them, so that sign-in is unavailable in provider mode. The Radius host
+  `radius.earendil.com` was already present in `1.8.0`.
+- **Behavior notes from the release notes:** extensions that register tools late
+  from a `tool_call` handler must declare a pending namespace (`1.10.0`,
+  breaking). `codemode.inlineBudget` now defaults to 0 (`1.9.0`).
+
+- **Session checks** (Linux `aarch64`, Python 3.11.2, session engine Podman
+  6.2.0): The modules `test_image_pins`, `test_agent_profile`,
+  `test_network_policy`, `test_alignment`, `test_reference_copy`,
+  `test_release_packaging`, `test_wrapper` and `test_setup_wrapper` ran 149
+  tests on the branch and on `main`. 147 passed on both. Two failed on both for
+  the session's reasons:
+  `test_mirror_questionnaire_requires_acknowledgement_and_skips_authentication`
+  (Unix socket path too long) and
+  `test_restricted_shell_and_probe_receive_no_yolo_notice` (guest cache on
+  virtiofs). The runtime test modules compile. `git diff --check`, the
+  legacy-name check and the branch privacy check passed.
+- **Image build:** `podman build --pull=never` from the pinned base built image
+  `91bee627d374`. In a container with no network, a read-only root, all
+  capabilities dropped and user 1000, the CLI reported `1.10.0`.
+- **Packaging:** the release packaging dry-run and `--verify-archives` passed
+  at the record commit.
+- **Unavailable in the session:** the runner modes, which need a protected
+  installation, the guard and more than two containers.
+
+Follow-up after closure:
+
+- On each host, rebuild with `HULL_QUARTZ_MAINTENANCE=1 --hull-build` and rerun
+  `--hull-setup`, because the runtime image identity changes.
+- A provider session with a real account, separately authorized by the
+  operator.
+
 ## Adoption of `hull-ref-20`: 2026-12-19
 
 **Adopted.** `hull-core` tag `hull-ref-20`, commit `1c2859840711160633d319274258df359e025ba0`, from `hull-ref-19`. `tools/propagate.py` copied 15 shared files: `.github/scripts/package_release.py`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `launcher/engine/Containerfile`, `network/Containerfile`, `network/README.md`, `network/control.py`, `network/guard-build.Containerfile`, `tests/test_alignment.py`, `tests/test_guard.py`, `tests/test_launcher.py`, `tests/test_platform.py`, `tests/test_release_packaging.py`, `tests/test_setup.py` and `.github/scripts/privacy.py`. The privacy gate `.github/scripts/privacy.py` is new in this wrapper. The `tests/test_reference_copy.py` manifest moved to the tag, `README.md` was re-rendered from `hull-core`'s templates, and the tag references in `AGENTS.md`, `CONTRIBUTING.md`, `docs/setup.md` and `docs/network-contract.md` moved to `hull-ref-20`. The 39 commit-pinned record links of `docs/network-contract.md` were kept unchanged.

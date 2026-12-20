@@ -8,6 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 for the wrapper script (distinct from the Pi Coding Agent version in `.version`).
 
+## [Unreleased]
+
+### Changed
+
+- Pin Pi `1.10.0` in `.version`, admitted at the 2026-12-20 update check
+  (previously `1.8.0`). The 35-host `pi` profile and the policy revision are
+  unchanged.
+
 ## [1.1.0]
 
 ### Added
