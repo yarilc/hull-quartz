@@ -10,6 +10,8 @@ for the wrapper script (distinct from the Pi Coding Agent version in `.version`)
 
 ## [Unreleased]
 
+## [1.2.0]
+
 ### Added
 
 - **Storage classes.** Sessions get two native Linux guest stores. `/hull-cache`
