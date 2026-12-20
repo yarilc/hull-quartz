@@ -9,7 +9,7 @@
   ],
   "tested": {
     "cli": "1.10.0 (static endpoint inventory diff against 1.8.0 on 2026-12-20; provider hosts and key variables unchanged)",
-    "node": "22 (image base)",
+    "node": "24 (image base)",
     "authentication": "unverified: operator API-key requests across the 35 fixed provider hosts pending operator verification"
   },
   "profiles": {
