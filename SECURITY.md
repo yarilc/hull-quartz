@@ -243,7 +243,7 @@ or unresolved creation rather than attempting wider deletion.
 
 ### Supply Chain
 
-Every image input is pinned: the base image `node:22-bookworm-slim` by
+Every image input is pinned: the base image `node:24-bookworm-slim` by
 digest and `@earendil-works/pi-coding-agent` at the version in `.version`.
 OpenSpec is not an image input: it comes from the operator toolchain library
 that registers the standalone kit when needed. npm verifies each package's
