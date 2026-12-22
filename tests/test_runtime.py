@@ -149,6 +149,10 @@ class RuntimeTests(unittest.TestCase):
         native_tmp.mkdir(mode=0o700)
         self.env.update(HOME=str(self.home), TMPDIR=str(native_tmp), HULL_QUARTZ_IMAGE=IMAGE,
                         HULL_QUARTZ_NETWORK='unrestricted', HULL_QUARTZ_MAINTENANCE='1')
+        # Sessions start without their container engine, which SessionEngineTests
+        # covers: a session then needs no engine image and one container fewer
+        # (always-start-session-engine, design D8).
+        self.env['HULL_QUARTZ_ENGINE'] = '0'
 
     def shell(self, script, *options, **env):
         return terminal_shell(['bash', str(WRAPPER), '--hull-shell', *options],
@@ -812,12 +816,15 @@ echo ENGINE_SESSION_OK
         self.assertIn('container engine process budget enforced through the process rlimit (460 tasks', result.stderr)
         self.assertEqual(self.engines(), [])
 
-    def test_no_engine_without_library_images(self):
-        # session-container-engine: Library without images.
+    def test_engine_without_library_images(self):
+        # session-container-engine: Library without images / Empty image store at launch.
         self.toolchain('remove', 'sample')
-        result = self.shell('test -z "${CONTAINER_HOST+x}${DOCKER_HOST+x}"\necho NO_ENGINE_OK\n')
+        result = self.shell('test "$CONTAINER_HOST" = tcp://127.0.0.1:2375\n'
+                            'test "$DOCKER_HOST" = tcp://127.0.0.1:2375\n'
+                            'test -z "$(podman images --quiet)"\necho ENGINE_WITHOUT_IMAGES_OK\n')
         self.assert_success(result)
-        self.assertNotIn('container engine', result.stderr)
+        self.assertIn('ENGINE_WITHOUT_IMAGES_OK', result.stdout)
+        self.assertEqual(self.engines(), [])
 
     def eligibility(self):
         """The engine's delegation as a session launch reports it: None when delegated, else the reason."""

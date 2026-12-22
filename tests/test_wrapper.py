@@ -55,8 +55,10 @@ class WrapperTests(unittest.TestCase):
         self.home = self.base / 'host-home'
         self.home.mkdir()
         self.library = self.home / '.local/share/hull-toolchains'
+        # The shared launcher tests cover the session container engine; these
+        # checks start without it (always-start-session-engine, design D8).
         self.env = {'PATH': str(self.bin) + ':' + os.environ['PATH'], 'HOME': str(self.home),
-                    'HULL_QUARTZ_NETWORK': 'unrestricted', 'HULL_QUARTZ_MAINTENANCE': '1',
+                    'HULL_QUARTZ_NETWORK': 'unrestricted', 'HULL_QUARTZ_MAINTENANCE': '1', 'HULL_QUARTZ_ENGINE': '0',
                     'FAKE_LABEL_HASH': LABEL_HASH, 'FAKE_LOG': str(self.log)}
         fstype = subprocess.run(['findmnt', '-n', '-o', 'FSTYPE', '-T', str(self.base)],
                                 text=True, capture_output=True).stdout.strip()
@@ -377,14 +379,19 @@ class RestrictedTests(WrapperTests):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('network mode=mirror', result.stderr)
         create = self.agent_create()
-        self.assertEqual(create[create.index('--') + 1:], [*RELAY, '--mirror-only', EXEC, '-p', 'hello world', ''])
+        # Mirror sessions run the CONNECT frontend beside the mirror (hull-ref-21).
+        self.assertEqual(create[create.index('--') + 1:],
+                         [*RELAY, '--mirror-with-provider', EXEC, '-p', 'hello world', ''])
         environment = self.environment(create)
         for setting in RESTRICTED:
             name = setting.split('=')[0]
             self.assertEqual([entry for entry in environment if entry.split('=')[0] == name], [setting])
             self.assertIn(f'skipping {name}', result.stderr)
         forwarded = {entry.split('=')[0] for entry in environment}
-        self.assertTrue(forwarded.isdisjoint((*KEYS.values(), 'HTTPS_PROXY', 'SSL_CERT_FILE')))
+        self.assertTrue(forwarded.isdisjoint((*KEYS.values(), 'SSL_CERT_FILE')))
+        # The host proxy never reaches the session: HTTPS_PROXY names the loopback CONNECT frontend.
+        self.assertEqual([entry for entry in environment if entry.split('=')[0] == 'HTTPS_PROXY'],
+                         ['HTTPS_PROXY=http://127.0.0.1:18080'])
         self.assertFalse(any(value in ' '.join(create) for value in self.keys.values()))
 
     def test_provider_mode_forwarding_and_provider_shorthand(self):
