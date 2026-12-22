@@ -41,6 +41,7 @@ socket=''
 if [[ "${CONTAINER_HOST:-}" == unix:///?* ]]; then socket=${CONTAINER_HOST#unix://}; fi
 socket=${socket:-${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/podman/podman.sock}
 response=$(podman --remote --url "unix://$socket" info --format '{{.Host.Security.Rootless}}{{"\n"}}{{.Host.RemoteSocket.Path}}')
+selinux=$(podman --remote --url "unix://$socket" info --format '{{.Host.Security.SELinuxEnabled}}')
 [[ "$response" == true$'\n'* && "$response" != *$'\r'* ]] || { printf 'An accessible rootless Unix service with an absolute host socket path is required\n' >&2; exit 1; }
 host_socket=${response#*$'\n'}
 host_socket=${host_socket#unix://}
@@ -71,7 +72,11 @@ for name in HULL_QUARTZ_ENGINE_IMAGE HULL_TEST_ENGINE_SAMPLE HULL_TEST_SYSTEMD_S
 done
 # Wrapper fixtures need private, executable temporary storage: the runner's
 # /tmp is world-writable, and the toolchain library refuses such ancestors.
+# The runner needs the engine socket. Containers it starts keep their labels.
+runner_security=()
+[[ "$selinux" != true ]] || runner_security+=(--security-opt label=disable)
 podman run --rm --interactive --userns=keep-id --user "$(id -u):$(id -g)" \
+    "${runner_security[@]}" \
     --volume "$root:$root:$project_mode" --volume "$native_root:$native_root:rw" \
     --volume "$host_socket:/run/podman/podman.sock:rw" --workdir "$root" \
     --env CONTAINER_HOST=unix:///run/podman/podman.sock \
