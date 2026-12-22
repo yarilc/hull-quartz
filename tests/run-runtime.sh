@@ -70,11 +70,11 @@ optional_env=()
 for name in HULL_QUARTZ_ENGINE_IMAGE HULL_TEST_ENGINE_SAMPLE HULL_TEST_SYSTEMD_SAMPLE; do
     [[ -z "${!name:-}" ]] || optional_env+=(--env "$name=${!name}")
 done
-# Wrapper fixtures need private, executable temporary storage: the runner's
-# /tmp is world-writable, and the toolchain library refuses such ancestors.
 # The runner needs the engine socket. Containers it starts keep their labels.
 runner_security=()
 [[ "$selinux" != true ]] || runner_security+=(--security-opt label=disable)
+# Wrapper fixtures need private, executable temporary storage: the runner's
+# /tmp is world-writable, and the toolchain library refuses such ancestors.
 podman run --rm --interactive --userns=keep-id --user "$(id -u):$(id -g)" \
     "${runner_security[@]}" \
     --volume "$root:$root:$project_mode" --volume "$native_root:$native_root:rw" \
