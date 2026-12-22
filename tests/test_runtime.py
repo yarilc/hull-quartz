@@ -4,6 +4,7 @@ import errno
 import json
 import os
 from pathlib import Path
+import platform
 import pty
 import select
 import shlex
@@ -25,8 +26,13 @@ WRAPPER = ROOT / 'hull-quartz.sh'
 IMAGE = os.environ.get('HULL_QUARTZ_IMAGE', 'localhost/hull-quartz:latest')
 ENGINE_IMAGE = os.environ.get('HULL_QUARTZ_ENGINE_IMAGE', 'localhost/hull-quartz-engine:latest')
 # A small local image the library copies into its store (pinned, already in the engine).
-SAMPLE = os.environ.get('HULL_TEST_ENGINE_SAMPLE', 'docker.io/library/alpine@sha256:'
-                        'c64c687cbea9300178b30c95835354e34c4e4febc4badfe27102879de0483b5e')
+DEFAULT_SAMPLES = {
+    'x86_64': 'docker.io/library/alpine@sha256:4982316723c1242097cdb63f1362899011d8f95168da8a619a774453b7d9e1c1',
+    'aarch64': 'docker.io/library/alpine@sha256:b5ac4df5e99669dffdfe70f57cf3002dc86c84de66424814811c8c035428ed4a',
+    'arm64': 'docker.io/library/alpine@sha256:b5ac4df5e99669dffdfe70f57cf3002dc86c84de66424814811c8c035428ed4a',
+}
+SAMPLE = os.environ.get('HULL_TEST_ENGINE_SAMPLE',
+                        DEFAULT_SAMPLES.get(platform.machine(), DEFAULT_SAMPLES['x86_64']))
 SYSTEMD_SAMPLE = os.environ.get('HULL_TEST_SYSTEMD_SAMPLE', '')
 INELIGIBLE = 'systemd containers and explicit limits for nested containers are unavailable'
 LIMIT_PROBE = ('for f in memory.max memory.high pids.max cpu.max cgroup.max.descendants cgroup.max.depth; do '
