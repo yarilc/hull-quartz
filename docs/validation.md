@@ -1,5 +1,48 @@
 # Validation evidence
 
+## Change: fix-hull-ref-20-adoption-defects (2026-12-22)
+
+The setup runtime tests answer `no` to the Pi sign-in prompt. The context
+build test checks the relay's exit status and exact message in the existing
+`&&` chain, so it works with the image's `pipefail` shell.
+
+The baseline at `f3adae1` and the fix at `ef1a6fe` used the same `linux/arm64`
+image, `e62e1d372073ed348c144cbbe62819994457ada971109fcf5cea6512e0493d5b`.
+It was built as `localhost/hull-quartz:latest` in Docker format with
+`build-inputs-hash` `ac49cc006b4277eeafeb62ed5f8f72274c1870b5509e2e41fbc4de38a07aaed3`
+and `PI_VERSION=1.10.0` from `.version`. The scratch runner bound the
+session engine's Unix socket and ran as engine UID and GID 1000. The
+session ran Linux `aarch64`, Python 3.11.2 and rootless Podman 6.2.1
+(client 4.3.1, cgroupfs). The runner images for baseline and fix were
+`48cb3d3fb8e1` and `de379cb2a24e` for setup, and `4831c89f6aa1` and
+`808db93cbc4c` for the build-context test. The tests used disposable state
+and no Pi credentials.
+
+| Runtime case | Baseline | Fix |
+| --- | --- | --- |
+| `test_unrestricted_fresh_setup_and_shell` | Reached `Sandbox: ready`, then `Choose one of: yes, no` and the 180-second PTY timeout | Passed |
+| `test_wrapper_built_runtime_passes_the_staleness_check` | Built the runtime and reached `Sandbox: ready`, then the same prompt and timeout | Passed |
+| `test_build_context_excludes_sensitive_and_unknown_inputs` | The relay printed the expected line, then the pipeline's exit 1 failed the build | Passed |
+
+The mutation run (`5191ffc5c343`) dropped the `!network/relay.py` rule
+temporarily. The context test failed in the build's `RUN` step when the
+relay was absent. The original `.containerignore` was restored and checked
+against `HEAD`.
+
+Two Codex Luna subagents ran independent checks with private scratch
+directories. The unit triad passed 63 cases. `legacy-names.py`,
+`git diff --check` and the branch privacy check passed. The CI-equivalent
+packaging dry-run at `ef1a6feeb30893375a62016c62c178d485a53f8f` passed
+with `--source-repository yarilc/hull-quartz` and
+`SOURCE_DATE_EPOCH=1797900019`. `sha256sum -c SHA256SUMS` passed for both
+v1.2.0 archives. `--verify-archives` found identical trees, 91 manifest files
+and passing `--hull-version` and `--hull-help` smoke checks.
+
+**Follow-up after closure.** The full adoption modes include restricted
+setup and nested engine cases that exceed the session's two-container
+limit. Those modes remain pending on WSL or native Linux. The local merge
+awaits the user's push and hosted CI on that revision.
+
 ## Node.js 24 runtime base (2026-12-20)
 
 This wrapper's part of the `hull-core` planned change
@@ -138,7 +181,7 @@ The runner modes ran serially in the main session, on the session's TCP-connecte
 Follow-up after closure:
 
 - Pushed on 2026-12-19 at `9597412`. [Hosted CI failed at Host unit tests](https://github.com/yarilc/hull-quartz/actions/runs/50550963428). The fix-wrapper-image-pin-tests change corrects the guard recipe's unpinned package test.
-- Open a `hull-quartz` change that fixes the two runtime test defects above, then rerun `--setup-runtime` and `test_build_context_excludes_sensitive_and_unknown_inputs` (pending).
+- The two test defects were addressed and the three affected runner cases passed. [Change validation](#change-fix-hull-ref-20-adoption-defects-2026-12-22).
 - On WSL or the native Linux host, from `hull-core`: `bash tools/adoption-run.sh ../hull-quartz hull-ref-19 hull-ref-20` (pending). It runs the runner modes in full, including those unavailable here.
 - On each host where this wrapper is installed (pending): rerun `--hull-setup`, because the proxy, engine and guard images change, then confirm restricted qualification.
 
