@@ -117,7 +117,7 @@ class SetupRuntime(unittest.TestCase):
     def setup_run(self, mode, source=ROOT, login_prompt=True, ca=False, method='pi'):
         answers = self.answers(mode, ca=ca, method=method)
         if mode in ('provider', 'unrestricted') and login_prompt:
-            answers.append(('Run Pi pi sign-in now?', 'n'))
+            answers.append(('Run Pi pi sign-in now?', 'no'))
         return pty_run(['bash', str(source / 'hull-quartz.sh'), '--hull-advanced-setup'],
                        self.env, self.workspace, answers, timeout=180)
 

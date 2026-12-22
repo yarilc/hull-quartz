@@ -565,7 +565,8 @@ setTimeout(()=>{ kids.forEach(k=>{ try{k.kill()}catch(e){} }); console.log(refus
             'test -f /context/.version && test -f /context/network/relay.py && '
             'test -f /context/network/mux.py && test -f /context/network/revisions.py && '
             'test ! -e /context/network/bin && test ! -e /context/network/unknown && '
-            'python3 /context/network/relay.py 2>&1 | grep -Fx "relay requires an absolute application path"\n'
+            '{ out=$(python3 /context/network/relay.py 2>&1); test $? = 1; } && '
+            'test "$out" = "relay requires an absolute application path"\n'
         )
         iid = self.base / 'image-id'
 
