@@ -1,5 +1,38 @@
 # Validation evidence
 
+## Spec alignment with the reference (2026-12-23)
+
+**Change:** `align-wrapper-specs` in `hull-core`.
+
+**Plan counts.** Before: 243 `before` items (108 different, 80 missing, 49 extra, 6 missing capabilities) and 2 `range` items. After: no `before` items and only the two `range` items of `align-nested-task-limit` (`session-container-engine` "Nested containers have no default task limit" and "Nested engine defaults and PID-namespace-safe reconciliation").
+
+**Capabilities created:** egress-traffic-log, persistent-state, project-egress-acl, provider-mode-guidance, toolchain-state and wrapper-help.
+
+**Exceptions (`openspec/reference-exceptions.json`):**
+- `container-launcher` "Offline is the default runtime mode" - `omitted`: Pi declares authentication methods, so the shared rule defaults to provider mode and `Runtime modes with an offline default` states it.
+- `network-egress` "Destination-binding acceptance evidence" - `omitted`: The requirement states the reference repository's acceptance evidence; wrapper adoptions carry their own validation records.
+- `persistent-state` "Explicit isolated application home" - `variant`: The wrapper's native configuration directory is `.pi`; its requirement text names that directory.
+- `persistent-state` "Private credential directories" - `variant`: The wrapper's native configuration directory is `.pi`; its requirement text names that directory.
+- `persistent-state` "Resolved state paths and isolation scope" - `variant`: The wrapper's native configuration directory is `.pi`; its requirement text names that directory.
+- `persistent-state` "Shared state by default" - `variant`: The wrapper's native configuration directory is `.pi`; its requirement text names that directory.
+- `runtime-image` "The runtime image starts Bash" - `omitted`: The Pi runtime image starts the agent CLI.
+
+**Extras moved:** `container-isolation` "Dedicated container home" to `container-session`; `container-isolation` "Exposure controls are documented" to `container-session`; `container-isolation` "Provider credentials follow the selected provider" to `container-session`; `container-launcher` "Pi has no approval layer to bypass" to `container-session`; `network-egress` "Pi tools and extensions under the outer boundary" to `container-session`; `network-egress` "Other upstreams need named profiles" to `container-session`; `network-egress` "Unified Pi provider profile" to `container-session`; `runtime-image` "Image with the common toolset" to `container-session`; `shared-launcher` "Pi session settings from the agent part" to `container-session`; `toolchain-library` "Pi session settings win over toolchain variables" to `container-session`.
+
+**Extras deleted or replaced by the reference text:** `container-isolation` "Caller identity without additional capabilities"; `container-isolation` "Explicit bounded ephemeral storage"; `container-isolation` "Hardening controls are documented"; `container-isolation` "Host Git configuration is never mounted"; `container-isolation` "Isolated persistent state option"; `container-isolation` "Physical workspace binds without host relabeling"; `container-isolation` "Private writable persistent state"; `container-isolation` "Read-only persistent state remains available"; `container-isolation` "Sessions have explicit resource budgets"; `container-isolation` "Sessions receive no Podman socket"; `container-launcher` "Build and shell session modes"; `container-launcher` "Build-only image refresh"; `container-launcher` "Common variable names"; `container-launcher` "Complete launch verification responses"; `container-launcher` "Explicit worktree exposure"; `container-launcher` "Image absence differs from operational failure"; `container-launcher` "Retained runtime and secret controls"; `container-launcher` "Side-effect-free wrapper help and native arguments"; `container-launcher` "Single image variant with coherent freshness"; `container-launcher` "Verifiable operational documentation"; `container-launcher` "Verified launch engine before image operations"; `container-setup` "Runtime image built through the Pi wrapper"; `container-setup` "Single-profile provider resolution in basic setup"; `network-egress` "Guard runtime test uses the wrapper's native home"; `network-egress` "Launcher files are protected restricted inputs"; `network-egress` "Mandatory TLS server-name binding"; `network-egress` "Operator-selected runtime modes"; `runtime-image` "Default-deny build context"; `runtime-image` "Image working directory needs no engine creation"; `runtime-image` "OpenSpec comes from the operator toolchain"; `runtime-image` "Pinned CLI matches the tested policy version"; `runtime-image` "Proxy image acquisition requires maintenance and a digest"; `runtime-image` "Restricted sessions use an immutable runtime image identity"; `runtime-image` "Separate runtime and session engine images"; `runtime-image` "Version updates follow explicit maintenance"; `shared-launcher` "Pi agent launcher part"; `shared-launcher` "Pi launcher tests cover only Pi's part"; `shared-launcher` "Guest storage in the shared core"; `shared-launcher` "Launcher runs on the shared core".
+
+**Copies removed from own capabilities:** `container-session` "Optional session lifetime limit"; `container-session` "Restricted launches require current local qualification"; `container-session` "Consistent restricted prerequisite decisions"; `container-session` "Qualification binds agent hardening settings"; `container-session` "Unenforced budgets are announced"; `container-session` "Extra variables forwarded by name"; `container-session` "A released name is created once more".
+
+**Defects found:** None.
+
+**Checks:**
+- `python3 -I tools/propagate.py ../hull-quartz hull-ref-22 HEAD` from `hull-core`: 2 requirement work items, both `range`; exit 0.
+- `openspec validate --specs` in `hull-quartz`: 23 passed, 0 failed.
+- `git diff --check`, `python3 -I ../hull-core/tools/legacy-names.py .` and a title search for the renamed titles outside `openspec/changes/archive/`: passed. The shared `tests/windows/shim_tests.ps1` keeps the pre-`hull-ref-23` test labels until the adoption.
+- `python3 -I .github/scripts/privacy.py check --ref refs/heads/align-wrapper-specs`: passed.
+
+No runner mode covers these specification and document changes.
+
 ## Real-account checks (2026-12-23)
 
 The operator reported that they tested every version of `hull-quartz` pushed
