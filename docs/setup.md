@@ -312,8 +312,8 @@ rerun. Unrestricted mode skips the guard and proxy preparation. Offline skips
 the proxy and authentication.
 
 Every mode also gets the session container engine image
-(`localhost/hull-quartz-engine:latest`), which sessions run when the toolchain
-library holds image toolchains. Setup builds it from
+(`localhost/hull-quartz-engine:latest`), which every session runs unless
+`HULL_QUARTZ_ENGINE=0`. Setup builds it from
 `launcher/engine/Containerfile` on a digest-pinned `quay.io/podman/stable`
 `-immutable` tag, with no network access in the build, and tags it
 `localhost/hull-quartz-engine:setup-<release>`. It reuses the previous engine
@@ -577,10 +577,11 @@ library. Before it prepares anything, setup checks that marker:
   `--hull-toolchain add <recipe.json>`.
 
 Until the store is rebuilt, `--hull-toolchain add`, `restore` and `verify`
-refuse image toolchains, and sessions start without a container engine and
-warn. Rolling back to an earlier release keeps working, because its engine
-reads the new store; its toolchain command marks the store `true` again,
-though, so moving forward afterwards needs the rebuild once more.
+refuse image toolchains, and sessions start their container engine without
+the library's image store and warn. Rolling back to an earlier release keeps
+working, because its engine reads the new store; its toolchain command marks
+the store `true` again, though, so moving forward afterwards needs the rebuild
+once more.
 
 The previous release is retained. For rollback, stop setup updates, take the
 same installation lock, inspect the previous release and its `setup.json`, then

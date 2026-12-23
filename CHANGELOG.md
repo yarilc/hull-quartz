@@ -64,6 +64,11 @@ for the wrapper script (distinct from the Pi Coding Agent version in `.version`)
 
 ### Fixed
 
+- **Session engine in the setup guide.** `docs/setup.md` and `SECURITY.md`
+  state that every session runs the container engine unless
+  `HULL_QUARTZ_ENGINE=0`, and that sessions on an image store not yet rebuilt
+  start their engine without the library's images, instead of without an
+  engine.
 - Advanced setup says that shared state exposes no other directory than the
   configuration, instead of a garbled list.
 

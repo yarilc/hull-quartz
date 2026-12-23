@@ -200,21 +200,20 @@ Host Podman socket delegation (`HULL_QUARTZ_PODMAN=1`,
 `HULL_QUARTZ_PODMAN=1` stops every launch and build-only operation before
 engine queries with migration guidance pointing to image toolchains; other
 values and `HULL_QUARTZ_PODMAN_SOCKET` are ignored, and no host Podman socket
-is ever mounted. Without image toolchains in the library, both `CONTAINER_HOST`
-and `DOCKER_HOST` are unset in every session.
+is ever mounted. A session started with `HULL_QUARTZ_ENGINE=0` has no engine,
+and both `CONTAINER_HOST` and `DOCKER_HOST` are unset in it.
 
-When the enabled toolchain library holds at least one image toolchain, the
-session gets a private, session-owned rootless Podman engine
-(`localhost/hull-quartz-engine:latest`) reachable only on loopback TCP
-(`CONTAINER_HOST=tcp://127.0.0.1:2375` and `DOCKER_HOST`) inside the session's
-own network namespace. The engine shares the session's network boundary:
-offline blocks external egress, mirror permits approved dependency reads, and
-provider also permits approved CONNECT destinations. The engine mounts only the
-session workspace and the library's read-only image store (`.images`), carries
-no secrets or state mounts, and is removed with its writable storage when the
-session ends. Its fixed hardening exceptions are limited to `SETUID`, `SETGID`,
-`SYS_CHROOT`, and startup-only `CHOWN` (declared in
-`io.containers.capabilities`), `/dev/net/tun` (no FUSE device), unmasked
+Unless `HULL_QUARTZ_ENGINE=0`, every session gets a private, session-owned
+rootless Podman engine (`localhost/hull-quartz-engine:latest`) reachable only
+on loopback TCP (`CONTAINER_HOST=tcp://127.0.0.1:2375` and `DOCKER_HOST`)
+inside the session's own network namespace. The engine shares the session's
+network boundary: offline blocks external egress, mirror permits approved
+dependency reads, and provider also permits approved CONNECT destinations. The
+engine mounts only the session workspace and the library's read-only image
+store (`.images`), carries no secrets or state mounts, and is removed with its
+writable storage when the session ends. Its fixed hardening exceptions are
+limited to `SETUID`, `SETGID`, `SYS_CHROOT`, and startup-only `CHOWN` (declared
+in `io.containers.capabilities`), `/dev/net/tun` (no FUSE device), unmasked
 procfs, disabled SELinux labelling, and a derived seccomp profile adding
 `sethostname` and `setdomainname`; after delegating its cgroup subtree on
 eligible hosts, all running engine processes execute as the unprivileged

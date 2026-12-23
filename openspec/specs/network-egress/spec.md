@@ -41,7 +41,7 @@ The wrapper SHALL accept `HULL_QUARTZ_NETWORK=offline|mirror|provider|unrestrict
 #### Scenario: Unrestricted keeps current behavior
 
 - **WHEN** an operator selects `unrestricted`
-- **THEN** the session has direct networking with the common launcher hardening, refuses exact `HULL_QUARTZ_PODMAN=1`, starts a private session engine only when the library holds images, and needs no host Python, guard or qualification report
+- **THEN** the session has direct networking with the common launcher hardening, refuses exact `HULL_QUARTZ_PODMAN=1`, starts a private session engine unless `HULL_QUARTZ_ENGINE=0`, and needs no host Python, guard or qualification report
 
 #### Scenario: Qualification is not an ordinary session
 

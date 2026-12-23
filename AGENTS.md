@@ -63,7 +63,7 @@ safe from cleanup.
   distribution through `launcher/windows/bootstrap.sh`, and runs sessions and
   setup in the machine's systemd namespaces through `launcher/windows/enter.sh`.
   Windows supports every network mode that setup prepared and the private
-  session container engine for image toolchains; see the README's Windows
+  session container engine of every session; see the README's Windows
   section. `launcher/windows/` is shared like `launcher/core.sh`. The shim
   forwards only `HULL_QUARTZ_*`, the four method keys and the names in
   `HULL_QUARTZ_ENV_VARS`. `HULL_QUARTZ_AGENTS_DIR` carries the wrapper prefix,
@@ -99,9 +99,9 @@ safe from cleanup.
 - The shared `setup/toolchains.py` and `setup/engine.py` manage the operator
   toolchain library (including the `.images` store), mounted
   read-only at `/toolchains`, and the private session container engine
-  (`localhost/hull-quartz-engine:latest`) started for sessions when the library
-  holds at least one image toolchain; the launcher owns only its dispatch, mount,
-  engine lifecycle and environment.
+  (`localhost/hull-quartz-engine:latest`) started for every session unless
+  `HULL_QUARTZ_ENGINE=0`; the launcher owns only its dispatch, mount, engine
+  lifecycle and environment.
 - On desktop, the dedicated `hull` Podman Machine starts on demand and
   stops after the last wrapper session exits. The verified host sandbox root
   holds Pi configuration, state, shared directories and portable preferences.
@@ -301,11 +301,11 @@ changes.
 - Host Podman delegation is removed in every mode: exact `HULL_QUARTZ_PODMAN=1`
   stops startup before engine queries with migration guidance pointing to image
   toolchains (`--hull-toolchain add`), and other values (plus
-  `HULL_QUARTZ_PODMAN_SOCKET`) are ignored. Sessions with image toolchains get
-  a private rootless container engine (`localhost/hull-quartz-engine:latest`)
-  on `tcp://127.0.0.1:2375` inside the session network namespace with fixed
-  hardening exceptions (`SETUID`, `SETGID`, `SYS_CHROOT`, `CHOWN` declared in
-  `io.containers.capabilities`).
+  `HULL_QUARTZ_PODMAN_SOCKET`) are ignored. Every session gets a private
+  rootless container engine (`localhost/hull-quartz-engine:latest`) unless
+  `HULL_QUARTZ_ENGINE=0`, on `tcp://127.0.0.1:2375` inside the session network
+  namespace with fixed hardening exceptions (`SETUID`, `SETGID`, `SYS_CHROOT`,
+  `CHOWN` declared in `io.containers.capabilities`).
 - Keep every image input pinned and the build policy explicit: build a
   missing image only under exact `HULL_QUARTZ_MAINTENANCE=1`, stop on a stale
   `build-inputs-hash` until `--hull-build` under maintenance, and never pipe
