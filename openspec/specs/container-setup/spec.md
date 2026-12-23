@@ -2,17 +2,17 @@
 
 ## Purpose
 
-Provide an interactive, repeatable host-side procedure that prepares a usable Pi sandbox, builds its runtime image through the Pi wrapper, persists non-secret working preferences and reports remaining prerequisites, including the provider API key to supply, honestly.
+Provide an interactive, repeatable host-side procedure that prepares a usable sandbox, persists non-secret working preferences and reports remaining prerequisites honestly.
 
 ## Requirements
 
 ### Requirement: Dedicated interactive setup invocation
-`--hull-setup` SHALL run basic setup and `--hull-advanced-setup` SHALL run advanced setup before ordinary runtime preflight. Each command SHALL require an interactive terminal and SHALL be used alone. Setup SHALL never implicitly start an ordinary Pi session. Help SHALL take precedence, describe both commands and remain side effect free.
+`--hull-setup` SHALL run basic setup and `--hull-advanced-setup` SHALL run advanced setup before ordinary runtime preflight. Each command SHALL require an interactive terminal and SHALL be used alone. Setup SHALL never implicitly start an ordinary session. Help SHALL take precedence, describe both commands and remain side effect free.
 
 #### Scenario: Setup before runtime configuration exists
 - **WHEN** a terminal user requests either setup command with no protected installation or prepared image
 - **THEN** setup runs its prerequisite checks and questionnaire without requiring either
-- **AND** the option is not passed to Pi
+- **AND** the option is not passed to the application
 
 #### Scenario: Unattended or ambiguous invocation
 - **WHEN** a setup command is combined with another argument or has no interactive terminal
@@ -23,49 +23,51 @@ Provide an interactive, repeatable host-side procedure that prepares a usable Pi
 - **THEN** help succeeds without loading managed preferences, prompting or requiring Podman
 
 ### Requirement: Workflow questionnaire with explicit defaults
+Basic setup SHALL select `provider` wherever the profile supports it and `mirror` otherwise. For choices omitted from the basic questionnaire, it SHALL resolve the defaults the advanced questionnaire would offer, including compatible saved settings (and host `preferences.json` on a fresh Podman Machine), subject to the basic overrides for networking, resources, CA trust and YOLO. When a host sandbox data directory is active, default shared configuration SHALL be `<host_root>/<wrapper>/config` and default isolated state SHALL be `<host_root>/<wrapper>/state`. Advanced setup SHALL offer the existing conditional choices and saved answers.
 
-Advanced setup SHALL explain and collect network mode, provider authentication method when relevant, state sharing, installation paths, host CA trust, permission bypass and workspace scope. First-run defaults SHALL select provider networking, the first authentication method of the profile (`anthropic` for Pi), shared state and disabled optional authority. Existing saved choices SHALL be offered for review on rerun. When no same-host launch service is available, the network choice SHALL follow the rule for setup without a launch service instead.
+#### Scenario: First basic setup
+- **WHEN** a profile is installed for the first time through basic setup
+- **THEN** setup asks for an explicit method when profile-controlled provider selection applies, selects the first declared method for other `provider` profiles, or uses no authentication for `mirror`
+- **AND** it uses shared state (`<host_root>/<wrapper>/config` when a host sandbox data directory is active, or `~/.config/<wrapper>` on native Linux), the current workspace and the default installation, command and runtime paths
+
+#### Scenario: Basic rerun over advanced preferences
+- **WHEN** basic setup reruns over an installation with a saved mode different from the basic selection
+- **THEN** basic setup chooses the mode according to profile support
+- **AND** it retains applicable defaults for the other omitted settings, including a supported saved provider method when provider selection does not apply. If the provider question applies, setup offers a compatible saved method as its default
 
 #### Scenario: First setup choices
-
-- **WHEN** the user reviews first-run advanced defaults on a host where a same-host launch service is reachable or can be started
-- **THEN** network options distinguish offline, mirror, provider-restricted and unrestricted use, and provider questions list the four API-key methods with their hosts
-- **AND** accepting the first-run network/authentication defaults selects provider/`anthropic` without requiring the key to be set yet
-- **AND** shared host credentials, isolated fresh state, worktree-parent exposure and permission bypass are explained before selection
+- **WHEN** advanced setup runs with a reachable or startable same-host service
+- **THEN** it offers `offline`, `mirror` and `unrestricted`, and includes `provider` when authentication methods exist
+- **AND** it retains the existing fresh network defaults of `provider` with the first declared method or `offline` without provider support, and offers saved choices on rerun
+- **AND** it explains and collects the existing network, authentication, state, scope, paths, CA trust and authority choices where applicable
 
 #### Scenario: Provider selected
-
-- **WHEN** the user chooses provider mode and the `openrouter` method without `OPENROUTER_API_KEY` set, and a same-host launch service is reachable or can be started
-- **THEN** setup selects the protected `openrouter-api` profile and reports authentication as pending
-- **AND** each other method selects its own separate profile
+- **WHEN** advanced setup selects provider mode for a profile with declared methods
+- **THEN** it offers the applicable authentication methods and uses the selected method's protected policy profile without requiring an API key in setup
 
 #### Scenario: Previously saved network mode
-
-- **WHEN** advanced setup is rerun with a saved configuration, including explicit offline or mirror mode, and a same-host launch service is reachable or can be started
-- **THEN** the saved network mode remains the proposed choice instead of the first-run provider default
-
-#### Scenario: Operator selects mirror networking
-
-- **WHEN** a same-host launch service is available or startable and the operator chooses mirror mode
-- **THEN** setup offers the upstream request-visibility acknowledgement and skips provider policy and authentication questions
+- **WHEN** advanced setup reruns with saved preferences and a reachable or startable service
+- **THEN** its network question proposes the saved mode, including explicit offline
 
 ### Requirement: Optional authority requires deliberate selection
-
-Advanced setup SHALL explain and require explicit selection of unrestricted networking, permission bypass, worktree-parent exposure and host CA trust. Basic setup SHALL set the Pi compatibility flag and provide its CA trust choice. Setup SHALL NOT offer host Podman delegation. Enabling the host launch service SHALL NOT implicitly grant its socket to the application.
+Advanced setup SHALL explain and require deliberate choices for unrestricted networking, permission bypass where supported, worktree-parent exposure and host CA trust. Basic setup SHALL enable permission bypass only when the profile declares it and SHALL require opt-in for CA trust. Neither workflow SHALL offer host Podman delegation.
 
 #### Scenario: Restricted networking and delegation conflict
-
-- **WHEN** a rerun finds saved preferences that enable delegation, with any network mode
-- **THEN** setup explains that delegation was removed and that image toolchains replace it, and saves the preferences without it
+- **WHEN** a rerun finds saved preferences with host delegation
+- **THEN** setup explains that image toolchains replaced delegation and saves preferences without it
 - **AND** it never silently broadens networking
 
 #### Scenario: Launch service without delegation
+- **WHEN** setup uses a launch service
+- **THEN** no saved setting grants a host Podman socket to the application
 
-- **WHEN** setup enables the API service for restricted launch
-- **THEN** no saved setting grants its socket, or any other Podman socket, to the application
+#### Scenario: Supported permission bypass
+- **WHEN** basic setup runs for a profile with an approval-bypass variable
+- **THEN** its plan and saved preferences enable YOLO
+- **AND** a profile without that variable saves permission bypass disabled
 
 ### Requirement: Installed host prerequisites only
-Setup SHALL check that Podman is installed and the chosen engine supports Linux rootless operation. It SHALL diagnose missing user-session, rootless, native-storage and selected-mode dependencies with actionable guidance. It SHALL NOT install host packages, invoke privilege escalation, edit subordinate ID ranges, enable lingering or modify system-wide WSL configuration.
+Setup SHALL check that Podman is installed and the chosen engine supports Linux rootless operation. It SHALL diagnose missing user-session, rootless, native-storage and selected-mode dependencies with actionable guidance. It SHALL NOT install host packages, invoke privilege escalation, edit subordinate ID ranges, enable lingering or modify system-wide WSL configuration. On macOS and Windows, the host entry MAY initialize and configure the user-scoped dedicated Podman Machine through the installed `podman` CLI without privilege escalation or modifying `.wslconfig` or `~/.config/containers/containers.conf`.
 
 #### Scenario: Podman missing or rootless unavailable
 - **WHEN** Podman is absent or the engine cannot operate rootlessly
@@ -76,183 +78,169 @@ Setup SHALL check that Podman is installed and the chosen engine supports Linux 
 - **WHEN** the selected restricted mode fails the existing platform or enforcement prerequisites
 - **THEN** setup reports that mode as unavailable and does not publish a ready configuration or select unrestricted mode automatically
 
+#### Scenario: Dedicated Podman Machine preparation stays user-scoped
+- **WHEN** macOS or Windows setup initializes or configures the dedicated `hull` Podman Machine
+- **THEN** it uses only the installed user-scoped `podman` CLI and writes shared machine settings under the user's `~/.config/hull/machine.json`
+- **AND** it does not install packages, escalate privileges, edit `~/.config/containers/containers.conf`, or edit `%USERPROFILE%\.wslconfig`
+
 ### Requirement: User-scoped Podman service preparation
-When the selected workflow needs a same-host Unix Podman service, setup SHALL reuse a verified endpoint or offer to enable and start `podman.socket` through a working systemd user session. Service changes SHALL require confirmation. The resulting endpoint SHALL pass existing rootless verification before image operations or container creation.
+Basic setup SHALL use a verified same-host Unix endpoint and SHALL stop with guidance when it cannot resolve one. Advanced setup SHALL retain the option to enable and start `podman.socket` through a working systemd user session with explicit confirmation. Both workflows SHALL verify the selected rootless endpoint before image operations.
 
 #### Scenario: User socket activation accepted
-- **WHEN** a service is required, the systemd user manager is usable and the user confirms enablement
-- **THEN** setup enables and starts the user socket and verifies the exact selected Unix endpoint
-- **AND** it reports the persistent user-service change
+- **WHEN** advanced setup requires the default service, the user manager is usable and the user confirms
+- **THEN** it enables and starts the user socket, verifies the exact endpoint and reports the persistent effect
 
 #### Scenario: Existing explicit service
-- **WHEN** the user selects an existing same-host Unix endpoint
-- **THEN** setup validates and uses that endpoint without replacing it or enabling an unrelated socket
-- **AND** unsupported remote or named contexts remain rejected
+- **WHEN** setup selects a verified same-host Unix endpoint
+- **THEN** it uses that endpoint without replacing it or starting an unrelated service
+- **AND** unsupported remote and named contexts stay rejected
 
 #### Scenario: No working systemd user session
-- **WHEN** a needed service is unavailable and user socket activation is unavailable or declined
-- **THEN** setup prints the applicable foreground-service and runtime-directory instructions and reports incomplete setup until an endpoint is verified
-- **AND** it does not start an unmanaged background daemon or change the host init system
+- **WHEN** advanced setup needs a service and activation is unavailable or declined
+- **THEN** it gives the applicable foreground-service instructions and stops until it can verify an endpoint
+- **AND** it does not start an unmanaged background daemon or change the init system
 
 ### Requirement: Reviewed setup mutations and maintenance
-Setup SHALL show selected settings, paths, service changes and required image acquisition/builds before applying them. It SHALL obtain explicit consent for mutations and maintenance, explaining that host pulls and build steps are outside runtime network filtering. Maintenance authorization SHALL be limited to approved setup operations and never persisted as a launch default.
+Both workflows SHALL display the effective configuration and planned effects, including that host pulls and builds take place outside runtime filtering. Basic setup SHALL apply its displayed plan and refresh prepared images and the guard where applicable. Advanced setup SHALL retain separate refresh and explicit apply questions. Maintenance authorization SHALL be scoped to setup.
+
+#### Scenario: Basic refresh with valid artifacts
+- **WHEN** basic setup finds valid artifacts from an earlier release
+- **THEN** its plan announces refresh and it follows the existing refresh path for prepared images and guard compilation where applicable
+- **AND** it proceeds without refresh or apply questions
 
 #### Scenario: Review declined
-- **WHEN** the user declines the proposed filesystem/image changes before preparation
-- **THEN** no installation is activated and no image pull or build occurs
+- **WHEN** the user declines advanced apply before preparation
+- **THEN** no release is activated and no image pull or build occurs
 - **AND** any previously approved service change is reported separately
 
 #### Scenario: Approved build
-- **WHEN** the user approves preparation requiring image builds
-- **THEN** only the approved maintenance operations receive exact maintenance authorization
-- **AND** ordinary subsequent launches still require separate authorization for missing-image builds or refreshes
+- **WHEN** either workflow applies preparation requiring image builds
+- **THEN** only the setup maintenance operations receive exact authorization
+- **AND** ordinary launches still require separate authorization for missing-image builds or refreshes
 
 ### Requirement: Protected complete installation
-
-Setup SHALL prepare all required files (including `launcher/core.sh` and `agent/launcher.sh`) in a native installation outside writable workspace, worktree-parent and state trees, validating ownership, ancestors and overlaps without repairing permissions or importing credentials. With `<host_root>` active, writable state mounts SHALL stay inside `<host_root>/hull-quartz/`, away from `machine.json`, `preferences.json`, `shared/{mirrors,toolchains,acl,.agents}` and sibling wrappers, while workspaces stay outside `<host_root>`. Setup and smoke SHALL ignore `HULL_QUARTZ_ENV_VARS` and `HULL_QUARTZ_READONLY_STATE`.
+Setup SHALL prepare all release files (including `launcher/core.sh` and `agent/launcher.sh`) on native storage outside writable mounts, validating ownership and overlaps without recursive repair or relabeling. With `<host_root>` active, workspaces stay outside `<host_root>`, while writable state mounts stay inside `<host_root>/<wrapper>/` or `<host_root>/shared/<dir>` excluding `machine.json`, `preferences.json`, `shared/{mirrors,toolchains,acl,.agents}`, and siblings. Setup ignores host `ENV_VARS`/`READONLY_STATE`.
 
 #### Scenario: Checkout on a Windows mount
-
 - **WHEN** setup runs from a checkout on a permission-emulating Windows filesystem and the user selects a valid native installation
 - **THEN** it copies the required installation inputs to native storage and validates them there
 - **AND** it does not require executing a compiled guard on the source mount
 
 #### Scenario: Unsafe installation or state path
-
 - **WHEN** a chosen path has unsafe ancestors, cannot enforce private permissions (and is not under a Windows host-NTFS-ACL-verified sandbox root on `drvfs`), or overlaps an application-writable mount
 - **THEN** setup identifies the path and fails without modifying existing permissions or claiming completion
 
 #### Scenario: Host sandbox control and sibling paths stay isolated from state mounts
-
-- **WHEN** setup or a managed launch with `<host_root>` active selects a writable state directory that equals `<host_root>`, `<host_root>/hull-quartz`, or `<host_root>/shared`, or overlaps `machine.json`, `preferences.json`, `shared/mirrors/`, `shared/toolchains/`, `shared/acl/`, `shared/.agents`, or another wrapper's subtree
+- **WHEN** setup or a managed launch with `<host_root>` active selects a writable state directory that equals `<host_root>`, `<host_root>/<wrapper>`, or `<host_root>/shared`, or overlaps `machine.json`, `preferences.json`, `shared/mirrors/`, `shared/toolchains/`, `shared/acl/`, `shared/.agents`, or another wrapper's subtree
 - **THEN** validation fails before image preparation or container launch naming the conflicting path
 
 #### Scenario: Installed launcher core
-
 - **WHEN** setup completes an installation
 - **THEN** the release contains `launcher/core.sh` and `agent/launcher.sh` as protected files, and a managed launch refuses a release where either is writable by others
 
 ### Requirement: Mode-specific image and guard preparation
-
-Setup SHALL inspect or prepare the runtime image and the additional components required by the selected mode. Every mode SHALL also receive the session engine image (`localhost/hull-quartz-engine:latest`), built from its digest-pinned base, and the engine seccomp profile derived from the engine host's default profile. Restricted modes SHALL receive a validated static guard and digest manifest. Mirror and provider modes SHALL also receive a private egress runtime directory and an immutable proxy image identity. Provider mode SHALL receive a valid selected provider policy. Existing suitable artifacts SHALL be reused unless refresh is approved.
+Setup SHALL prepare the runtime image via the wrapper's build-only command, the digest-pinned session engine image, and the engine seccomp profile. Restricted modes SHALL add a static guard and digest manifest; provider mode (when authentication methods exist) SHALL add a policy, runtime directory, and immutable proxy image. Mirror and provider setup SHALL prepare the egress service with protected mirror modules, trust, and qualification inputs, reusing suitable artifacts unless refreshed.
 
 #### Scenario: Fresh provider setup
-
-- **WHEN** provider setup is approved with no prepared artifacts
-- **THEN** setup prepares the pinned build inputs, toolchain, runtime, engine and proxy images, compiles the guard and validates its manifest and policy
+- **WHEN** provider setup is approved with no prepared artifacts for a profile with authentication methods
+- **THEN** setup prepares the pinned build inputs, toolchain, runtime and proxy images, compiles the guard and validates its manifest and policy
 - **AND** launch preferences refer to an inspected immutable proxy image rather than an unresolved local tag
 
 #### Scenario: Offline or unrestricted setup
-
-- **WHEN** setup prepares offline mode
+- **WHEN** setup prepares offline mode as the default for a profile without authentication methods
 - **THEN** it prepares the runtime, the guard and the engine image without requiring a provider proxy image or authentication
 - **AND** unrestricted setup requires neither the restricted guard nor provider proxy components
 
 #### Scenario: Preparation fails
-
 - **WHEN** an image build, image inspection, guard compilation or validation fails
 - **THEN** setup reports the failed stage and leaves the last working installation selected
 - **AND** it does not substitute a different policy, toolchain or network mode
 
 #### Scenario: Engine image and profile recorded
-
 - **WHEN** setup prepares any mode
 - **THEN** the installation records the engine image identity and the engine seccomp profile, and a later setup reuses them unless their inputs or the engine host's default profile changed
 
 #### Scenario: Fresh mirror setup
-
-- **WHEN** mirror setup is approved with no prepared artifacts
-- **THEN** setup prepares the runtime and engine images, the guard, a private egress runtime and an immutable proxy image with the protected mirror inputs
-- **AND** it qualifies the candidate through the selected runtime path
+- **WHEN** mirror setup is approved on an installation with no prepared assets
+- **THEN** setup prepares the guard and trusted mirror service and qualifies them through the selected runtime path
+- **AND** setup prepares the private profile library and reports authentication as not applicable
 
 ### Requirement: Persistent non-secret managed launch preferences
-
-Setup SHALL save versioned non-secret preferences (schema 3) and a managed launcher usable from any workspace without exports. Preferences and launcher code SHALL stay outside application-writable mounts and be validated before use. The launcher SHALL preserve arguments, stdin, terminal handling and the current directory. Direct invocation SHALL accept explicit runtime modes. An unset or empty effective mode SHALL select Pi's provider default, which needs the provider settings or gets setup guidance. The saved workspace scope SHALL apply only to session launches: host management commands (`--hull-toolchain`, `--hull-mirror`, `--hull-acl`, `--hull-netlog` and `--hull-cache`) SHALL reach the wrapper unchanged, with the saved `runtime_dir` supplied for `--hull-netlog` and `--hull-cache`.
+Setup SHALL save versioned non-secret preferences outside writable mounts with a validated managed launcher preserving arguments, stdin, terminal, and cwd. Direct launches SHALL use explicit modes or the wrapper's default rule. Saved worktree scope SHALL apply only to sessions; host management commands (`--hull-toolchain`, `--hull-mirror`, `--hull-acl`, `--hull-netlog`, `--hull-cache`) SHALL pass through unchanged, supplying saved `runtime_dir` for netlog and cache.
 
 #### Scenario: New terminal and workspace
-
 - **WHEN** the user invokes the managed launcher in a new terminal from a separate workspace
-- **THEN** the saved network, profile, state, service, CA, workspace-scope and approval choices apply without modifying shell startup files
+- **THEN** the saved network, state, service, CA and workspace-scope choices apply without modifying shell startup files
 - **AND** the current directory determines the mounted workspace and container working directory
 
 #### Scenario: Explicit environment overrides
-
 - **WHEN** a supported runtime variable is explicitly present in the launch environment
 - **THEN** its value, including an empty value, takes precedence over the saved default
 - **AND** the effective configuration still passes existing conflict, privacy and enforcement checks
 
 #### Scenario: Unsafe or malformed preferences
-
 - **WHEN** managed preferences are untrusted, invalid or use an unsupported schema
 - **THEN** the launcher fails before image operations or container creation without evaluating their contents as shell code
 
 #### Scenario: Invoked dispatcher or alias is writable
-
 - **WHEN** an invocation uses a dispatcher copy or a symlink chain with any entry inside a writable workspace or state mount
 - **THEN** launch fails before application execution even if the configured command and final symlink target are protected
 - **AND** relative paths and dot-dot components are interpreted with filesystem symlink semantics
 
 #### Scenario: Legacy managed dispatcher needs migration
-
 - **WHEN** an old managed dispatcher cannot identify its actual invocation path to the installed helper
 - **THEN** normal launch fails with setup guidance while help and setup remain available
 - **AND** setup atomically upgrades the recognized dispatcher without overwriting unrelated command files
 
 #### Scenario: Saved mode supplies launch configuration
-
-- **WHEN** a validated managed launcher supplies saved offline, mirror, provider or unrestricted mode and there is no network environment override
+- **WHEN** a validated managed launcher supplies saved offline, mirror or unrestricted mode and there is no network environment override
 - **THEN** the wrapper uses that mode instead of its default
 - **AND** existing mode-specific readiness and qualification checks still determine whether an application can start
 
 #### Scenario: Empty network override is not replaced
-
-- **WHEN** an operator explicitly sets `HULL_QUARTZ_NETWORK` to an empty value for a managed launch whose saved mode is offline, mirror or unrestricted
-- **THEN** the empty value overrides the saved mode and the wrapper applies its provider default, with setup guidance when the provider settings are missing
-- **AND** it does not silently restore the saved mode
+- **WHEN** an operator explicitly sets `HULL_QUARTZ_NETWORK` to an empty value for a managed launch whose saved mode is unrestricted
+- **THEN** the empty value overrides the saved mode and the wrapper applies its offline default
+- **AND** it does not silently restore the saved unrestricted mode
 
 #### Scenario: Explicit direct operator workflow
-
 - **WHEN** an operator invokes the wrapper directly with a valid nonempty network mode and its required configuration
 - **THEN** it proceeds through existing runtime checks without requiring managed preferences
 - **AND** mode selection alone does not authorize maintenance or restricted qualification
 
 #### Scenario: Toolchain command with the saved worktree scope
-
 - **WHEN** setup saved the worktree scope and the operator runs the managed launcher with `--hull-toolchain list`, on Linux or through the Windows entry
 - **THEN** the toolchain command lists the library and no session starts
 - **AND** a session started by the same launcher still mounts the parent of the current directory
 
 #### Scenario: Mirror command with the saved worktree scope
-
-- **WHEN** setup saved worktree scope and the operator invokes `--hull-mirror add` through the managed launcher
-- **THEN** the host management command checks that the import is outside the widened workspace and the session's writable state mounts
+- **WHEN** setup saved the worktree scope and the operator invokes `--hull-mirror add` through the managed launcher
+- **THEN** the management command runs on the host and validates the import against the effective widened workspace and state mounts
 
 #### Scenario: Cache command with saved worktree scope and offline mode
-
 - **WHEN** setup saved worktree scope and a custom `runtime_dir` (even in offline mode) and the operator invokes `--hull-cache list` through the managed launcher
 - **THEN** `--hull-cache` reaches the wrapper as the first argument without prepending `--hull-git-worktree`
 - **AND** the saved `runtime_dir` is supplied so retained `netlog` storage is included in inspection and pruning
 
 ### Requirement: Credential-preserving authentication assistance
+For profiles with authentication methods in modes using provider authentication, setup SHALL support reusing selected shared account state or offering an explicit fresh login in isolated state; a profile without methods SHALL skip authentication entirely. It SHALL NOT copy credentials, collect or persist API keys/tokens in setup preferences, or require an API key for account use. Authentication SHALL use the chosen installed sandbox and preserve its selected network and CA policies.
 
-For workflows that use provider authentication, setup SHALL offer the profile's API-key methods and SHALL NOT copy credentials, collect or persist API keys or tokens in setup preferences, or call a model. Authentication SHALL use the chosen installed sandbox and preserve its selected network and CA policies. When a profile has no interactive login method, setup SHALL report authentication as pending with the variable to supply.
+#### Scenario: Fresh account login
+- **WHEN** an account user chooses fresh isolated state and accepts login after sandbox validation
+- **THEN** setup invokes the profile's login command through the configured sandbox and lets the application persist credentials in that state
+- **AND** setup records no token, authorization code or credential-bearing login URL
 
 #### Scenario: API key unavailable
-
-- **WHEN** an API-key method is selected but its variable is not set
+- **WHEN** API mode is selected but no API key is available
 - **THEN** sandbox preparation can complete with authentication explicitly pending and instructions for supplying the key through the existing runtime mechanism
 - **AND** no paid model request is made automatically
 
-#### Scenario: Method names the forwarded key
+#### Scenario: Profile without authentication methods has nothing to authenticate
+- **WHEN** setup completes with a profile that declares no authentication methods
+- **THEN** it offers no login, asks for no key and reports authentication as not applicable
 
-- **WHEN** the operator selects `anthropic`, `openai`, `openrouter` or `opencode-zen`
-- **THEN** setup saves the matching protected profile and names `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY` or `OPENCODE_API_KEY` as the next authentication action
-- **AND** it publishes no port and adds no host-network exception for a browser callback
-
-#### Scenario: Mirror setup skips authentication assistance
-
-- **WHEN** setup prepares a mirror workflow
-- **THEN** setup offers no provider login or API-key prompt and reports authentication as not applicable
+#### Scenario: Mirror mode skips authentication assistance
+- **WHEN** setup runs in mirror mode with a profile that declares authentication methods
+- **THEN** it offers no login and asks for no key
 
 ### Requirement: Verified readiness with separate authentication status
 Setup SHALL declare the selected sandbox ready only after installed-path checks, engine verification, artifact validation and a smoke launch succeed through the actual selected runtime path. Restricted candidates SHALL additionally pass the installation enforcement gate and publish its protected matching report before activation. Completion output SHALL separately report authentication as verified, pending or not applicable, provide the launch/rerun commands and identify PATH requirements.
@@ -260,7 +248,8 @@ Setup SHALL declare the selected sandbox ready only after installed-path checks,
 #### Scenario: Sandbox smoke check succeeds
 - **WHEN** the selected installation passes its smoke check
 - **THEN** setup reports sandbox readiness and the resolved managed launch command
-- **AND** a version or shell smoke check alone does not imply authenticated provider success
+- **AND** a version or launch smoke check alone does not imply authenticated provider success
+- **AND** with a profile that declares no authentication methods the authentication status is not applicable in every mode
 
 #### Scenario: Login or optional authentication check skipped
 - **WHEN** the sandbox is usable but authentication was skipped, unavailable or failed
@@ -282,39 +271,32 @@ Setup SHALL declare the selected sandbox ready only after installed-path checks,
 - **AND** active SELinux/AppArmor is reported without guaranteeing compatibility or claiming authentication success
 
 ### Requirement: Repeatable setup with owned recovery
-
 Rerunning setup SHALL review saved choices and reuse valid artifacts. Activation SHALL preserve the previous working installation until the candidate passes validation. Cancellation, interruption or failure SHALL remove only setup-owned temporary resources, preserve credentials and unrelated containers, and report persistent changes already made. Concurrent setup runs SHALL NOT overwrite each other's activation.
 
 #### Scenario: Rerun or interrupted update
-
 - **WHEN** setup is rerun unchanged or interrupted while preparing an update
 - **THEN** unchanged suitable artifacts need no rebuild and the last activated launcher remains usable
 - **AND** any created images or enabled user socket remaining after interruption are reported without deleting shared resources
 
 #### Scenario: Abandoned candidate tags
-
 - **WHEN** setup fails, is cancelled or is interrupted after it tagged images `setup-<release>` for its candidate release
 - **THEN** it removes those tags before exiting, keeps every other tag of the same images and the tags of retained releases and other installation roots, and reports an image left without a name with the command that removes it
 
 #### Scenario: Competing activation
-
 - **WHEN** another setup already holds the target installation's update lock
 - **THEN** setup exits with an actionable busy message without modifying that installation
 
 #### Scenario: Unrelated launcher exists
-
 - **WHEN** the desired command path contains a file not owned by this setup
 - **THEN** setup offers a different path or stops without overwriting that file
 
 #### Scenario: Managed command path changes
-
 - **WHEN** a validated candidate chooses a different physical command entry
 - **THEN** activation retires the previous owned command only after publishing the new command
 - **AND** retirement or publication failure restores the previous activation and command
 - **AND** two path spellings of the same physical entry do not cause its removal
 
 #### Scenario: Group leader exits before timeout cleanup
-
 - **WHEN** a setup-owned process group has surviving descendants after its leader exits or its captured pipes close
 - **THEN** timeout or interruption cleanup terminates the remaining owned group within bounded teardown time
 - **AND** the primary timeout/interruption remains the reported outcome
@@ -338,48 +320,15 @@ Qualification SHALL produce a versioned non-secret report outside all applicatio
 - **AND** normal application execution cannot use that operation to bypass report validation
 
 ### Requirement: Agent profile in the protected installation
-Setup SHALL install the agent profile and its provider policy file together with the shared sandbox components, validate them in the native installation, and use them as qualification inputs. Rollback SHALL restore the profile matching the restored installation.
+Setup SHALL install the agent profile and its policy file, which declares no policy profiles when the agent profile declares no authentication methods, together with the shared sandbox components, validate them in the native installation, and use them as qualification inputs. Rollback SHALL restore the profile matching the restored installation.
 
 #### Scenario: Installation from a checkout
 - **WHEN** setup prepares a native installation from a checkout
-- **THEN** it copies and validates the profile and provider policy with the other protected inputs before candidate qualification and activation
+- **THEN** it copies and validates the profile and policy with the other protected inputs before candidate qualification and activation
 
 #### Scenario: Rollback after failed activation
 - **WHEN** setup restores a previous installation after a failed update
 - **THEN** the restored profile, policy, code and qualification report belong to the same installation
-
-#### Scenario: Declared agent installation files
-- **WHEN** setup prepares a Pi installation
-- **THEN** it also installs `.version`, which the profile declares in `install.files` and the wrapper reads on every launch, and qualification binds it as installed code
-
-### Requirement: Runtime image built through the Pi wrapper
-Setup SHALL build a new runtime image by running the installed release's `hull-quartz.sh --hull-build` without Pi arguments, under maintenance authorization and with the candidate image tag, then inspect the candidate's immutable identity. The profile SHALL declare no `install.runtime_build` field: every wrapper's setup builds this way. The build SHALL use the same build arguments and `build-inputs-hash` label as a launch and start no session. A reused runtime image SHALL keep its labels. When host CA trust is enabled, setup SHALL pass the trust selection and the selected bundle to that build, and the wrapper SHALL give the bundle to its runtime build only as the non-persisted `build-ca` secret.
-
-#### Scenario: Fresh runtime build
-- **WHEN** approved setup has no reusable runtime image
-- **THEN** the wrapper builds the candidate tag with Pi from `.version` and a `build-inputs-hash` label that matches the installed inputs
-- **AND** the managed launcher and the smoke check accept the image without a staleness stop
-
-#### Scenario: Build failure
-- **WHEN** the wrapper build fails or the candidate tag cannot be inspected afterwards
-- **THEN** setup reports the runtime build stage and leaves the last working installation selected
-
-#### Scenario: Stale reusable image
-- **WHEN** the reusable runtime image carries a staleness label that does not match the installed inputs
-- **THEN** the smoke check stops with the stale-image message instead of declaring the sandbox ready, and a rerun with refresh rebuilds it through the wrapper
-
-#### Scenario: Bun is not selected by setup
-- **WHEN** setup runs, or a managed launch starts, with `PI_ENABLE_BUN` set in the operator's environment
-- **THEN** the setup-built image matches the launch's inputs, so neither setup nor the launch stops as stale
-- **AND** the image contains no Bun
-
-#### Scenario: Wrapper-built runtime with host CA trust
-- **WHEN** setup prepares the runtime image with host CA trust enabled
-- **THEN** the wrapper's build receives the selected bundle as the `build-ca` secret, and the built image contains neither the bundle nor its temporary copy
-
-#### Scenario: Wrapper-built runtime without host CA trust
-- **WHEN** setup prepares the runtime image with host CA trust disabled
-- **THEN** the wrapper's build receives no build secret and no host CA bundle
 
 ### Requirement: Provider setup summary
 When setup selects provider networking, both workflows SHALL name the effective protected profile in the setup plan without asking for or recording a provider acknowledgement.
@@ -407,16 +356,16 @@ Both workflows SHALL validate the budget answers using the launcher's rules and 
 - **AND** basic setup offers memory `6g` and carries forward lifetime `3600` without a question
 
 ### Requirement: Saved budgets govern managed launches and verification
-The managed launcher SHALL supply saved budgets and lifetime through `HULL_QUARTZ_MEMORY_LIMIT`, `HULL_QUARTZ_CPU_LIMIT`, `HULL_QUARTZ_PIDS_LIMIT` and `HULL_QUARTZ_RUN_TIMEOUT` when absent from the launch environment, while explicit variables take precedence. Setup smoke and qualification SHALL use saved values for every enforceable budget through cgroup controllers or the process rlimit fallback.
+The managed launcher SHALL supply the saved budgets and lifetime through `HULL_QUARTZ_MEMORY_LIMIT`, `HULL_QUARTZ_CPU_LIMIT`, `HULL_QUARTZ_PIDS_LIMIT` and `HULL_QUARTZ_RUN_TIMEOUT` when these are absent from the launch environment. An explicitly present variable SHALL take precedence. Setup smoke and qualification SHALL use the saved values for every budget the engine can enforce, through its cgroup controller or the process rlimit fallback.
 
 #### Scenario: Managed launch uses saved budgets
 - **WHEN** the user launches through the managed command with no budget variables exported
-- **THEN** the Pi container receives the saved budgets and lifetime
+- **THEN** the agent container receives the saved budgets and lifetime
 - **AND** a restricted launch reuses the setup report when it matches the current identity and is reusable, or qualifies the same settings for the current host
 
 #### Scenario: Explicit override differs from qualified values
 - **WHEN** the user exports `HULL_QUARTZ_MEMORY_LIMIT=16g` for a restricted managed launch qualified with `4g`
-- **THEN** the managed bootstrap qualifies the effective 16g limit and starts Pi only after qualification succeeds
+- **THEN** the managed bootstrap qualifies the effective 16g limit and starts the application only after qualification succeeds
 
 #### Scenario: Smoke verifies saved values
 - **WHEN** setup runs its installed smoke check
@@ -438,11 +387,15 @@ The managed launcher SHALL supply saved budgets and lifetime through `HULL_QUART
 - **AND** setup continues without an extra question
 
 ### Requirement: Preferences without budgets are migrated
-Setup SHALL read saved preferences from earlier schema versions that lack budget and lifetime fields. It SHALL fill in the first-run defaults as proposed answers. New installations SHALL always be saved with the current schema. Unknown fields or unsupported schema versions SHALL still be rejected.
+Setup SHALL migrate saved preferences from earlier schemas lacking budget/lifetime fields and SHALL gracefully reset removed or obsolete `auth` methods (or `yolo=true` when the profile declares no `approval_bypass_env`) to valid profile defaults with a notice when loading for setup. New installations SHALL be saved with the current schema. Unknown fields, unsupported schema versions, and strict non-setup launches SHALL still be rejected.
 
 #### Scenario: Rerun from an earlier installation
 - **WHEN** setup is rerun over an installation whose preferences use the previous schema
 - **THEN** setup proposes the default budgets and lifetime and saves the activated release with the current schema
+
+#### Scenario: Rerun after a wrapper removes an authentication method
+- **WHEN** setup reruns over saved installation or host preferences whose `auth` value is no longer declared in `agent/profile.json`
+- **THEN** setup prints a migration notice, resets `auth` to a valid default for the current profile, and proceeds with the interactive setup instead of aborting before questions
 
 #### Scenario: Unsupported schema
 - **WHEN** preferences declare an unknown schema version or contain an unknown field
@@ -461,122 +414,99 @@ When host CA trust is enabled, setup SHALL give the selected CA bundle to the ru
 - **THEN** no build receives a host CA bundle, and the toolchain build verifies only against the base image's certificates
 
 ### Requirement: Setup without a launch service offers only unrestricted networking
-
-Before asking for the network mode, advanced setup SHALL check, read-only, whether a same-host Unix launch service answers at `CONTAINER_HOST`, the saved endpoint or the default endpoint, and whether a usable systemd user manager could start one. When neither holds, advanced setup SHALL offer only unrestricted networking, explain why and require explicit confirmation.
+Setup SHALL check same-host service availability. When no verified endpoint resolves, basic setup SHALL stop with guidance to make one available. When no service is reachable or startable, advanced setup SHALL offer only unrestricted mode, explain why and require explicit confirmation.
 
 #### Scenario: Host without systemd user manager or service
-
-- **WHEN** advanced setup runs where no launch service answers and `systemctl --user` is missing or fails, as in a Podman machine distribution on WSL
-- **THEN** setup states that offline, mirror and provider networking need a same-host service and that none is available or startable
-- **AND** it asks for explicit confirmation of unrestricted networking and saves the local engine as the launch endpoint
+- **WHEN** no same-host service answers and no usable systemd user manager is available
+- **THEN** basic setup stops without enabling a service, applying an installation or falling back to unrestricted
+- **AND** advanced setup can proceed with the local engine only after explicit unrestricted confirmation
 
 #### Scenario: Local endpoint leaves CONTAINER_HOST unset
-
-- **WHEN** the saved launch endpoint is the local engine
-- **THEN** the smoke check and managed launches run Podman without `CONTAINER_HOST`, and the launcher treats an empty `CONTAINER_HOST` or `CONTAINER_CONNECTION` as unset, because Podman treats a set variable as a remote context even when it is empty
+- **WHEN** advanced setup saves the local engine endpoint
+- **THEN** smoke and managed launch use Podman without `CONTAINER_HOST`, and empty `CONTAINER_HOST` or `CONTAINER_CONNECTION` counts as unset
 
 #### Scenario: Confirmation declined
-
-- **WHEN** the user declines unrestricted networking in that situation
-- **THEN** setup ends with status 1 without changes and explains how to make a service available: start a same-host Podman service, or set `CONTAINER_HOST` to its Unix endpoint, then rerun setup
+- **WHEN** the user declines the only available unrestricted choice in advanced setup
+- **THEN** setup ends with status 1 before changes and explains how to make a same-host service available, including `CONTAINER_HOST` for a Unix endpoint
 
 #### Scenario: Saved restricted mode without a service
-
-- **WHEN** setup is rerun with saved offline or mirror networking and no service is reachable or startable any longer
-- **THEN** setup does not propose offline, states that the saved mode cannot be kept, and changes to unrestricted only after explicit confirmation
+- **WHEN** setup reruns over a restricted configuration and the service is no longer available or startable
+- **THEN** basic setup refuses to replace it with unrestricted
+- **AND** advanced setup requires explicit confirmation before selecting unrestricted
 
 #### Scenario: Service reachable or startable
-
-- **WHEN** a launch service answers at one of the checked endpoints, or a usable systemd user manager exists
-- **THEN** setup offers every mode the profile allows, as before
+- **WHEN** a service is reachable or startable
+- **THEN** advanced setup offers every mode the profile allows
+- **AND** basic setup proceeds only with a verified endpoint for its selected restricted mode
 
 #### Scenario: Explanation names no runtime directory
-
-- **WHEN** setup explains how to make a service available
-- **THEN** the explanation refers to the setup guide and names no socket path derived from `XDG_RUNTIME_DIR`
+- **WHEN** setup explains how to make a service available after detecting no reachable or startable service
+- **THEN** it refers to the setup guide and does not invent a socket path from `XDG_RUNTIME_DIR`
 
 ### Requirement: Installation inputs with carriage returns are refused
-
 Before copying installation inputs into a new release, setup SHALL refuse any input file that contains a carriage return byte. The refusal SHALL name the file, explain that release files must have LF line endings, point to the repository's `.gitattributes` and the renormalization step, and leave the last working installation selected.
 
 #### Scenario: CRLF checkout
-
 - **WHEN** an installation input in the checkout contains CRLF line endings
 - **THEN** setup stops with status 1 naming that file and the renormalization step, before creating the release
 
 #### Scenario: LF checkout
-
 - **WHEN** every installation input has LF line endings
 - **THEN** setup copies the inputs as before
 
 ### Requirement: Setup started by the Windows entry
-
 When the Windows entry starts setup, setup SHALL omit the shell `PATH` guidance and the managed-command lines for launching and reviewing setup from its plan and summary, and SHALL state that the Windows entry starts sessions. Its pending authentication steps SHALL name `<name>.ps1` and PowerShell's `$env:`, not the managed command. Setup started from a Linux shell SHALL keep that guidance.
 
 #### Scenario: Setup from the Windows entry
-
 - **WHEN** the user runs `<name>.ps1 --hull-setup`, or `--hull-install` runs setup from the installed copy
 - **THEN** the setup output contains no `export PATH=` line, no shell startup file and no distribution path of the managed command, and the entry then prints how to start sessions
 
 #### Scenario: Login postponed from the Windows entry
-
 - **WHEN** setup started by the Windows entry selects a method with login arguments and the user declines the login
 - **THEN** the next authentication action is `<name>.ps1` followed by the login arguments, with no distribution path
 
 #### Scenario: API key method from the Windows entry
-
 - **WHEN** setup started by the Windows entry selects a method with a credential variable `<KEY>`
 - **THEN** it says to set `$env:<KEY>` in PowerShell before running `<name>.ps1`
 
 #### Scenario: Setup from a Linux shell
-
 - **WHEN** setup runs from a Linux shell whose `PATH` lacks the managed command directory
 - **THEN** it prints the `export PATH=` guidance and the managed-command lines as before
 
 ### Requirement: Restricted modes propose a service endpoint
-
 When the selected workflow needs a same-host Unix service and the saved launch endpoint is the local engine, setup SHALL propose `default` as the launch endpoint instead of the saved value.
 
 #### Scenario: From unrestricted to offline
-
 - **WHEN** a rerun moves an installation that saved unrestricted networking and the local endpoint to offline networking, and the user accepts the proposed endpoint
 - **THEN** setup saves the `default` endpoint without refusing the answer first
 
 #### Scenario: Unrestricted rerun
-
 - **WHEN** a rerun keeps unrestricted networking
 - **THEN** setup still proposes the saved local endpoint
 
 ### Requirement: Saved delegation preferences are migrated
-
 Setup SHALL accept saved preferences that enable delegation or name a delegation socket. It SHALL drop both settings, say what replaces them, and save preferences without them. The managed launcher SHALL refuse saved preferences that still enable delegation before any engine query, with guidance to rerun setup.
 
 #### Scenario: Rerun with saved delegation
-
 - **WHEN** setup runs over preferences that enable delegation in unrestricted mode
 - **THEN** it keeps the other saved choices as proposals, states that delegation was removed, and the saved result has no delegation or delegation socket
 
 #### Scenario: Launch with saved delegation
-
 - **WHEN** a managed launch reads preferences that still enable delegation, because setup was not rerun
 - **THEN** it exits nonzero before any engine query, asking to rerun setup
 
 ### Requirement: Setup re-verifies the toolchain library
-
 After setup prepares the runtime image of a new release, it SHALL rerun the check of every installed toolchain whose verified base differs from that release's base, and record the new base for each check that passes. A failed check SHALL NOT fail setup: setup SHALL name the toolchain and its failure, and the toolchain SHALL keep its previous verified base.
 
 #### Scenario: Base changed by an update
-
 - **WHEN** a default toolchain was verified on the previous base and setup installs a release with a new base
 - **THEN** setup reruns its check, and new sessions get its default environment without a manual `verify`
 
 #### Scenario: Check fails after an update
-
 - **WHEN** the rerun check of a toolchain fails on the new runtime image
 - **THEN** setup completes with its usual result, names the toolchain and the failed check, and new sessions give that toolchain no default environment, with the launcher's usual warning
 
 #### Scenario: Nothing to re-verify
-
 - **WHEN** no toolchain is installed, or every installed toolchain was verified on the new base
 - **THEN** setup runs no toolchain check
 
@@ -596,23 +526,19 @@ On first use of mirror mode both workflows SHALL explain upstream visibility of 
 - **THEN** setup skips the mirror question
 
 ### Requirement: Self-contained image build contexts
-
 Every image build context shipped by a release SHALL admit through its `.containerignore` allowlist every source file copied by its `Containerfile`, and every Python module copied into the proxy or runtime image SHALL have its local module imports present in that image. Setup SHALL include `network/.containerignore` in the proxy image reuse inputs so build-context filter changes trigger a rebuild.
 
 #### Scenario: Proxy image build context admits all mirror modules
-
 - **WHEN** setup builds the egress proxy image from `network/Containerfile`
 - **THEN** `network/.containerignore` admits `Containerfile`, `.containerignore`, and every module named in `COPY` (including `mirror.py`, `mirror_policy.py`, `mirror_cache.py`, and `mirror_metadata.py`)
 - **AND** every local module imported by those proxy files is copied into `/opt/hull-egress/`
 
 #### Scenario: Runtime image includes modules imported by copied egress code
-
 - **WHEN** the runtime image is built from `Containerfile`
 - **THEN** `.containerignore` admits every file copied by `Containerfile`
 - **AND** `Containerfile` copies `network/revisions.py` alongside `network/relay.py` and `network/mux.py` so `/opt/hull-egress/mux.py` resolves its local imports inside the built image
 
 #### Scenario: Proxy image reuse invalidates when the build-context allowlist changes
-
 - **WHEN** `network/.containerignore` differs between the previous release and the candidate release during setup
 - **THEN** setup does not reuse the previous proxy image identity and builds a fresh proxy image
 
@@ -630,55 +556,48 @@ When restricted setup needs a new guard, the rootless compiler SHALL be able to 
 - **AND** the previously active release stays selected
 
 ### Requirement: Setup labels wrapper-owned directories on SELinux hosts
-
 When the verified engine reports SELinux enabled, guided setup SHALL list and (on basic apply or explicit advanced consent) label with `container_file_t:s0` any wrapper state directories, toolchain library, existing toolchain state directories, and existing guest cache roots (`~/.cache/hull/projects` and `~/.cache/hull/mirror`) lacking a container-accessible label, reporting each change. Setup SHALL label its disposable smoke workspace and SHALL never label operator workspaces.
 
 #### Scenario: Fresh setup on an SELinux host
-
 - **WHEN** the engine reports SELinux enabled and the state directories and toolchain library are in a home where confined containers cannot write or map files
 - **THEN** the setup plan lists those directories for container labeling
 - **AND** during apply setup labels them before the smoke check, the smoke session can write its configuration directory, and the preparation effects list each labeled directory
 
 #### Scenario: Existing toolchain state and guest project cache labeled on SELinux
-
 - **WHEN** the engine reports SELinux enabled and existing toolchain state directories or `${XDG_CACHE_HOME:-$HOME/.cache}/hull/projects` exist without a container-accessible label
 - **THEN** the setup plan lists those directories for shared container labeling
 - **AND** during apply setup gives them `container_file_t:s0` and reports each labeled directory in the preparation effects
 
 #### Scenario: Existing trusted mirror cache labeled on SELinux
-
 - **WHEN** the engine reports SELinux enabled and `${XDG_CACHE_HOME:-$HOME/.cache}/hull/mirror` exists without a container-accessible label
 - **THEN** the setup plan lists that directory for shared container labeling
 - **AND** during apply setup gives it `container_file_t:s0` and reports it in the preparation effects
 
 #### Scenario: Directories already usable by containers
-
 - **WHEN** a state directory, toolchain library, toolchain state directory, guest project cache root, or trusted mirror cache root already has the shared container label or lies on a filesystem mounted with a fixed context
 - **THEN** setup neither lists nor relabels it
 
 #### Scenario: Engine without SELinux
-
 - **WHEN** the engine reports SELinux disabled
 - **THEN** the plan lists no labeling and setup changes no label
 
 #### Scenario: Operator workspaces
-
 - **WHEN** setup prepares an installation
 - **THEN** no operator workspace or project directory is listed or labeled
 
 ### Requirement: Portable host wrapper preferences for machine recovery
-When a host sandbox data directory is active, setup SHALL save versioned non-secret portable preferences (`schema_version: 1`: `wrapper`, `network`, `auth`, `state_mode`, `yolo`, `worktree`, budgets, `run_timeout`, `trust_ca`) atomically to `<host_root>/hull-quartz/preferences.json` upon activation. On a fresh machine with no guest `setup.json`, setup SHALL validate and load `preferences.json` to seed defaults without auto-migrating guest credentials.
+When a host sandbox data directory is active, setup SHALL save versioned non-secret portable preferences (`schema_version: 1`: `wrapper`, `network`, `auth`, `state_mode`, `yolo`, `worktree`, budgets, `run_timeout`, `trust_ca`) atomically to `<host_root>/<wrapper>/preferences.json` upon activation. On a fresh machine with no guest `setup.json`, setup SHALL validate and load `preferences.json` to seed defaults without auto-migrating guest credentials.
 
 #### Scenario: Portable preferences saved on activation
 - **WHEN** setup activates a release with a host sandbox data directory active
-- **THEN** setup writes `<host_root>/hull-quartz/preferences.json` atomically with `schema_version: 1`, `wrapper: "hull-quartz"`, and only non-secret portable settings (omitting guest-local paths, image IDs, and credentials)
+- **THEN** setup writes `<host_root>/<wrapper>/preferences.json` atomically with `schema_version: 1`, matching `wrapper`, and only non-secret portable settings (omitting guest-local paths, image IDs, and credentials)
 
 #### Scenario: Fresh Podman Machine seeds defaults from host preferences
-- **WHEN** the Podman Machine was recreated so no guest `setup.json` exists, `<host_root>/hull-quartz/preferences.json` exists, and the operator runs `--hull-setup` or `--hull-advanced-setup`
-- **THEN** setup validates `preferences.json`, seeds the questionnaire defaults (including `state_mode` mapping to `<host_root>/hull-quartz/config` or `<host_root>/hull-quartz/state`, `worktree`, `auth`, and saved budgets/lifetime in advanced setup), and neither copies nor imports guest-local credentials
+- **WHEN** the Podman Machine was recreated so no guest `setup.json` exists, `<host_root>/<wrapper>/preferences.json` exists, and the operator runs `--hull-setup` or `--hull-advanced-setup`
+- **THEN** setup validates `preferences.json`, seeds the questionnaire defaults (including `state_mode` mapping to `<host_root>/<wrapper>/config` or `<host_root>/<wrapper>/state`, `worktree`, `auth`, and saved budgets/lifetime in advanced setup), and neither copies nor imports guest-local credentials
 
 #### Scenario: Malformed or untrusted host preferences refused
-- **WHEN** `<host_root>/hull-quartz/preferences.json` is a symlink, has an unsupported schema version, contains unknown fields, mismatches `hull-quartz`, or fails privacy validation
+- **WHEN** `<host_root>/<wrapper>/preferences.json` is a symlink, has an unsupported schema version, contains unknown fields, mismatches the wrapper name, or fails privacy validation
 - **THEN** setup fails naming `preferences.json` before mutating installation state or preparing images
 
 ### Requirement: Post-setup saved toolchain restore prompt
@@ -690,10 +609,10 @@ After setup activates a release and finishes re-verification while a host sandbo
 
 #### Scenario: Operator declines post-setup toolchain restore
 - **WHEN** saved host toolchain recipes are missing from the guest library and the operator declines the post-setup restore prompt
-- **THEN** setup completes normally, keeps the activated release ready, and prints `hull-quartz --hull-toolchain restore` for later use
+- **THEN** setup completes normally, keeps the activated release ready, and prints the `<command> --hull-toolchain restore` command for later use
 
 #### Scenario: Restore failure does not roll back the activated sandbox
-- **WHEN** the operator accepts the post-setup restore prompt and one or more saved recipes fail to restore
+- **WHEN** the operator accepts the post-setup restore prompt and one or more saved recipes fail to restore (for example due to a missing local archive or offline failure)
 - **THEN** setup reports the restore failure and retry command, keeps the activated release ready, and does not roll back the sandbox installation
 
 #### Scenario: No prompt when all saved toolchains are already installed
@@ -701,38 +620,30 @@ After setup activates a release and finishes re-verification while a host sandbo
 - **THEN** setup displays no toolchain restore prompt
 
 ### Requirement: Basic setup questions and defaults
-Basic setup SHALL select provider networking with the single `pi` profile (without prompting to choose among multiple providers) and require a verified launch service. It SHALL set the compatible `HULL_QUARTZ_YOLO` value, which has no effect on Pi tool approvals, prompt for memory, CPU and process budgets, offer interactive sign-in inside Pi via `login_args: []`, and use the CA trust choice captured by the desktop entry when available.
+Basic setup SHALL ask for the agent memory, CPU and process limits with respective defaults `6g`, `4` and `1024`, then ask whether to trust a host CA bundle with default `no`. When trust is enabled, it SHALL ask for a bundle file with default `/etc/ssl/certs/ca-certificates.crt`. These defaults apply on first setup and reruns. When invoked by the macOS or Windows entry with a host-captured CA trust selection from dedicated machine pre-setup, basic setup SHALL apply that selection without asking for host CA trust a second time, resolving the guest's imported system bundle automatically when enabled while still validating that the file is readable before image preparation.
 
-#### Scenario: Basic setup with no saved settings
-- **WHEN** a first-time user runs basic setup and accepts the basic budget defaults on an eligible engine
-- **THEN** the managed installation selects the `pi` profile, shared state, and the 6 GiB, 4 CPU, and 1024 task defaults without asking a provider-selection question
-- **AND** it offers optional interactive Pi sign-in (`/login`) or directs the user to authenticate interactively or via `HULL_QUARTZ_ENV_VARS` / `HULL_QUARTZ_PROVIDER`
+#### Scenario: Effective default answers
+- **WHEN** the user accepts the basic questionnaire defaults
+- **THEN** setup records the three specified resource limits and leaves host CA trust disabled
+- **AND** it does not ask for a bundle path
 
-#### Scenario: Basic setup after an advanced run
-- **WHEN** basic setup reruns with a saved non-provider mode
-- **THEN** setup selects provider networking with the `pi` profile and applies compatible saved choices for settings omitted by the basic workflow
+#### Scenario: CA opt-in inside a Podman Machine
+- **WHEN** the user enables host CA trust during macOS or Windows dedicated machine pre-setup
+- **THEN** guest basic setup applies host CA trust without prompting for CA trust again and selects the machine's imported system CA bundle automatically
+- **AND** guest advanced setup proposes that imported system CA bundle as the default while still allowing a custom guest-readable bundle path
+- **AND** setup requires a readable regular file before preparing images under the selected trust settings
 
-#### Scenario: No verified launch service
-- **WHEN** basic setup cannot verify a same-host rootless service
-- **THEN** it stops with guidance to resolve the service or choose unrestricted mode through advanced setup, before image preparation
-
-### Requirement: Single-profile provider resolution in basic setup
-Because `hull-quartz` declares a single `pi` authentication method with `prompt_for_provider: false`, basic setup SHALL select `pi` directly without displaying a provider-selection prompt. When setup reads saved installation or desktop preferences referencing a removed legacy method (`anthropic`, `openai`, `openrouter`, `opencode-zen`, or `gemini`), it SHALL warn and migrate the saved choice to `pi`.
-
-#### Scenario: The profile does not request a choice
-- **WHEN** `hull-quartz` runs basic setup with `prompt_for_provider: false` and the single `pi` method
-- **THEN** basic setup selects `pi` directly without displaying a provider-selection prompt
-
-#### Scenario: Legacy saved provider choice migrates on setup rerun
-- **WHEN** setup finds saved installation or desktop preferences referencing one of the removed legacy methods (`anthropic`, `openai`, `openrouter`, `opencode-zen`, or `gemini`)
-- **THEN** setup warns on stderr that the saved authentication choice is no longer available and migrates to `pi` cleanly without failing before setup prompts
+#### Scenario: Basic setup skips advanced questions
+- **WHEN** the user runs basic setup with a usable service
+- **THEN** the only guest questions are the basic questionnaire (excluding the already-answered host CA question when provided by macOS or Windows pre-setup) and the first-use acknowledgement when mirror mode is selected
+- **AND** authentication uses the existing credentials or prints pending instructions without asking to log in
 
 ### Requirement: Release tags on reused images
 Setup SHALL tag every image that a candidate release uses with that release's `setup-<release>` tag, under the profile's image name for the image's kind, whether it built or reused the image. This covers the runtime, engine and proxy images, and the toolchain image when the candidate compiles the guard with it. Setup SHALL keep the image's other tags, and these tags SHALL belong to the candidate like the tags of the images it builds.
 
 #### Scenario: Reused proxy image
 - **WHEN** setup reuses the previous release's proxy image for a mirror or provider candidate
-- **THEN** the image gains the candidate's `<proxy image>:setup-<release>` tag and keeps its earlier tags, including the tags of other wrappers
+- **THEN** the image gains the candidate's `<proxy image>:setup-<release>` tag and keeps its earlier tags from retained releases
 - **AND** the setup output reports the prepared proxy image tag
 
 #### Scenario: Existing toolchain image compiles the guard
@@ -775,7 +686,7 @@ The setup guide SHALL describe a manual removal of earlier `setup-*` tags that k
 Setup SHALL label every session engine, egress proxy, and guard toolchain image it builds with `io.hull.product=<profile.name>` so that different wrappers on the same Podman engine produce distinct immutable image IDs while sharing underlying filesystem layers. Before reusing an existing engine, proxy, or guard toolchain image, setup SHALL verify that the image carries `io.hull.product=<profile.name>`, and SHALL build a wrapper-labeled image when the label is missing or names another product.
 
 #### Scenario: Two wrappers on the same engine get distinct image IDs
-- **WHEN** two different wrappers (for example `hull-cobalt` and `hull-slate`) run setup on the same Podman engine with identical shared build inputs
+- **WHEN** two different wrappers run setup on the same Podman engine with identical shared build inputs
 - **THEN** each wrapper builds its engine, egress proxy, and guard toolchain images with `--label io.hull.product=<wrapper>`
 - **AND** the resulting image IDs differ between the two wrappers so `podman ps` lists each session's engine and egress containers under its own wrapper's tags
 
@@ -850,10 +761,99 @@ When the store marker reads `true` and an installed toolchain lists an image, se
 Before advanced setup asks for the state mode, it SHALL explain that shared state exposes the selected host configuration and each directory in the profile's `native.shared_dirs`, named in profile order. When the profile declares no shared directory, the explanation SHALL say that no other directory is shared. It SHALL also explain that isolated state starts a fresh private home and copies nothing.
 
 #### Scenario: Profile with shared directories
-- **WHEN** advanced setup reaches the state question for a profile that declares `.local/share/opencode` and `.local/state/opencode` in `native.shared_dirs`
-- **THEN** the explanation names `.local/share/opencode, .local/state/opencode` as the shared directories
+- **WHEN** advanced setup reaches the state question for a profile that declares two shared directories in `native.shared_dirs`
+- **THEN** the explanation names both directories in profile order
 
 #### Scenario: Profile without shared directories
 - **WHEN** advanced setup reaches the state question for a profile whose `native.shared_dirs` is empty
 - **THEN** the explanation says that shared state exposes no other directory
 - **AND** it names no directory
+
+### Requirement: Actionable private-directory refusal
+When setup refuses an existing state directory as not private, the message SHALL name the path and state the reason found:
+- a different owner;
+- group or other permissions, with the observed octal mode;
+- missing read, write or traverse access.
+
+For the permission case, the message SHALL name `chmod 700 <path>` or native Linux storage as the fix. Setup SHALL NOT change the permissions itself.
+
+#### Scenario: Directory created by a host tool with mode 755
+- **WHEN** an existing configuration directory has mode `755` and belongs to the caller
+- **THEN** the refusal names the path, mode `755`, and the `chmod 700` fix
+- **AND** the directory mode is unchanged after setup exits
+
+### Requirement: Installation manifest preserves VERSION
+`setup/common.py` SHALL include `VERSION` in `MANIFEST` so Linux, macOS, and Windows protected installations copy `VERSION` into the active release directory and support `--hull-version` from the installed command.
+
+#### Scenario: Protected installation includes VERSION
+- **WHEN** setup or Windows `--hull-install` copies the manifest files into a protected release or per-user installation
+- **THEN** `VERSION` is copied alongside the launcher scripts and `<name> --hull-version` succeeds from the installed command
+
+### Requirement: Provider selection in basic setup
+
+Basic setup SHALL ask for a provider method when the protected wrapper profile opts in and declares multiple methods. The choices SHALL come from that profile. Setup SHALL persist the chosen method on successful activation and use its protected policy profile. Setup SHALL request no credentials.
+
+#### Scenario: Explicit first selection
+- **WHEN** basic setup has a verified launch service, no compatible saved method, and an opted-in profile with multiple methods
+- **THEN** it lists the available methods and requires a valid explicit choice before preparing images
+- **AND** a blank or invalid answer does not select a method
+
+#### Scenario: Compatible preference on rerun or desktop recovery
+- **WHEN** a valid saved installation or recovered portable preference declares a compatible method
+- **THEN** the question offers that method as the default and lets the operator select another supported method
+
+#### Scenario: The selected method determines the protected provider profile
+- **WHEN** basic setup activates a release after the operator chooses a provider method
+- **THEN** setup records the method in the existing preferences, uses its protected policy for qualification and managed launches, and gives credential guidance for that method when applicable
+
+#### Scenario: Cancellation at the provider question
+- **WHEN** the operator cancels while choosing a method
+- **THEN** setup stops before preparing images or changing the active release or saved provider preference
+
+#### Scenario: The profile does not request a choice
+- **WHEN** the profile has not opted in or declares fewer than two methods
+- **THEN** basic setup uses its existing method resolution without a provider question
+
+### Requirement: Runtime build receives host CA trust
+Setup SHALL build every runtime image through the wrapper's build-only operation. When host CA trust is enabled, setup SHALL give that operation the trust selection and the selected bundle, and the wrapper SHALL pass the bundle to its build only as a non-persisted build secret. Without host CA trust, the build SHALL receive no host CA.
+
+#### Scenario: Runtime build with host CA trust
+- **WHEN** setup prepares the runtime image with host CA trust enabled
+- **THEN** the wrapper's build receives the selected bundle as the `build-ca` build secret
+- **AND** the built image contains neither the bundle nor its temporary copy
+
+#### Scenario: Runtime build without host CA trust
+- **WHEN** setup prepares the runtime image with host CA trust disabled
+- **THEN** the wrapper's build receives no build secret and no host CA bundle
+
+### Requirement: Shared-directory privacy is declared by the profile
+The optional boolean agent-profile field `native.private_shared_dirs` (default `false`) SHALL declare that the wrapper requires every shared directory to be private. When it is `true`, setup SHALL check each shared directory before image preparation, as it checks the configuration directory: caller-owned, private and accessible. Setup SHALL NOT report a shared directory as private unless it passed that check.
+
+#### Scenario: Private shared directory required by the profile
+- **WHEN** the profile sets `private_shared_dirs: true` and an existing shared directory has group or other permissions
+- **THEN** setup fails before image preparation, names that directory and does not change its permissions
+
+#### Scenario: Shared tool settings without the privacy flag
+- **WHEN** the profile leaves `private_shared_dirs` unset and an existing shared directory is accessible but not private
+- **THEN** setup accepts it as before: shared directories are created privately when missing and must be accessible
+- **AND** the setup summary does not call the directory private
+
+#### Scenario: Invalid profile field
+- **WHEN** `native.private_shared_dirs` is present but not a boolean
+- **THEN** profile validation fails and setup does not start
+
+### Requirement: Smoke failure diagnostics
+When the installed-sandbox smoke launch exits nonzero or does not confirm readiness, setup SHALL print a bounded excerpt of the launch's standard error before its failure message. The excerpt SHALL keep only printable characters and SHALL be limited to the last 5 non-empty lines, each truncated to 2048 characters. Setup SHALL still report incomplete setup, return nonzero and leave the candidate inactive. Successful smoke launches SHALL print no excerpt.
+
+#### Scenario: Wrapper refuses during the smoke launch
+- **WHEN** the wrapper exits nonzero during the smoke launch with a refusal on standard error, such as a non-private state directory
+- **THEN** setup prints that refusal line, followed by the incomplete-setup message
+- **AND** the candidate installation is not activated
+
+#### Scenario: Smoke output lacks the readiness marker
+- **WHEN** the smoke launch exits zero without printing the readiness marker exactly once
+- **THEN** setup prints the bounded standard-error excerpt and reports that the smoke check did not confirm readiness
+
+#### Scenario: Hostile or oversized diagnostics
+- **WHEN** the smoke launch writes terminal control sequences, non-printable bytes or very long lines to standard error
+- **THEN** the excerpt contains no control characters, at most 5 lines and at most 2048 characters per line
