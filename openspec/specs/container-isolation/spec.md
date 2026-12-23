@@ -350,9 +350,9 @@ When the process budget uses the rlimit fallback, each launch SHALL require the 
 
 No Pi or shell session container SHALL receive a host Podman socket mount or private `/var/lib/containers` / `/run/containers` delegation mounts in any network mode. When no session container engine is started, both `CONTAINER_HOST` and `DOCKER_HOST` SHALL be absent from the session environment.
 
-#### Scenario: Unrestricted session without library images
+#### Scenario: Unrestricted session without an engine
 
-- **WHEN** an unrestricted session starts with no image toolchains in the library
+- **WHEN** an unrestricted session starts with `HULL_QUARTZ_ENGINE=0`
 - **THEN** `/run/podman/podman.sock` is absent and neither `CONTAINER_HOST` nor `DOCKER_HOST` is set
 
 ### Requirement: Launch inputs on SELinux hosts
