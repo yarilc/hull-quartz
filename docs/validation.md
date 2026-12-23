@@ -55,10 +55,18 @@ No runner mode or other check covers these files, so none is unavailable.
 | CI-equivalent packaging dry-run at adoption commit `08198e8edb595d35f200935ea88deb742aad4bf6` | Passed (`--source-repository yarilc/hull-quartz`, `--source-revision 08198e8edb595d35f200935ea88deb742aad4bf6`, `SOURCE_DATE_EPOCH=1797984826`, `sha256sum -c SHA256SUMS` OK). `Verified hull-quartz-v1.2.0.tar.gz and hull-quartz-v1.2.0.zip (91 files): identical trees, manifest complete, --hull-version and --hull-help passed`. The temporary archives were removed. |
 | `python3 -I .github/scripts/privacy.py staged` and `check --ref refs/heads/adopt-hull-ref-22` | Passed. |
 
+**Unix socket case (2026-12-23).** The session host denies `AF_UNIX` sockets, so the pending case ran in the container `localhost/docgen:1.1.0` (`arm64`, image `4ce4647d9189`, Python 3.12.3), where they work. The engine was the session's rootless Podman 6.2.1 on the same Linux `aarch64` host, kernel `7.2.11-300.fc45.aarch64`. The container ran as user 1000 with `--network none`, the checkout mounted read-only and `PYTHONDONTWRITEBYTECODE=1`. `HOME` and `HULL_TEST_TMPDIR` pointed to a private `0700` tmpfs owned by that user, because setup refuses an installation path under the world-writable `/tmp` ("Unsafe protected path"). The run wrote its own log, read in the working session.
+
+| Check | Result |
+| --- | --- |
+| `python3 -m unittest -v tests.test_setup_wrapper.SetupWrapperTests.test_mirror_questionnaire_requires_acknowledgement_and_skips_authentication` at `main` `575724ab7e75f6e73149f10226e240e98370bb84` | Passed: 1 test. Setup accepted the fake engine's `arm64` platform, and the later mirror run reached the installation plan. |
+
+The shared fake engine of `hull-ref-22` therefore replaces the architecture substitution this wrapper dropped on `aarch64` too. No file changed.
+
 Follow-up after closure:
 
 - On WSL or the macOS Podman Machine, from `hull-core`, at the next product release: `bash tools/adoption-run.sh ../hull-quartz hull-ref-15 <new reference>` (pending). It runs `--setup-runtime` and the other runner modes in full.
-- Where Unix sockets are available: `test_mirror_questionnaire_requires_acknowledgement_and_skips_authentication` (pending). It confirms the shared fake engine's architecture on `aarch64`.
+- Where Unix sockets are available: `test_mirror_questionnaire_requires_acknowledgement_and_skips_authentication`: passed, see "Unix socket case (2026-12-23)" above. It confirms the shared fake engine's architecture on `aarch64`.
 - Check hosted CI after the operator pushes the merge.
 
 ## Runtime runner comment placement (2026-12-22)
