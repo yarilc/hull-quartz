@@ -1,5 +1,32 @@
 # Validation evidence
 
+## Adoption of `hull-ref-22`: 2026-12-23
+
+**Adopted.** `hull-core` tag `hull-ref-22`, commit `439f7409ac242912037f36332bb44010534fdf12`, from `hull-ref-21`. `tools/propagate.py` copied three changed shared files, with none added or removed: `tests/guard_runtime_fixture.py`, `tests/test_session.py` and `tests/test_setup.py`. The `tests/test_reference_copy.py` manifest moved to the tag, and the tag and commit moved in `AGENTS.md`, `CONTRIBUTING.md`, `README.md`, `docs/setup.md` and `docs/network-contract.md`. The plan printed no `review:` or `migration:` line.
+
+**Evidence.** The [reference validation](https://github.com/yarilc/hull-core/blob/a0bd1ece3745ae9e3ceeb2b08eb60c03f32c9821/docs/validation.md#tag-hull-ref-22-2026-12-22) holds the reference's checks of the shared files. Its one reference change, `host-runs-on-wsl-and-macos`, has no spec in this wrapper, and its changelog entry concerns only the reference's setup guide. The adoption checklist used map SHA-256 `d520288993127d23a4577539550c30a9d13c40e711ac65e60a59bc68d6653e56`.
+
+**Wrapper edit.** `tests/test_setup_wrapper.py` no longer replaces the fake engine's `amd64` architecture: the shared fake engine now reports the host's architecture. Its other setup cases passed on `aarch64` without the substitution.
+
+**Session.** Linux `aarch64`, kernel `7.2.11-300.fc45.aarch64`, Python 3.11.2, with the workspace on `virtiofs` and `/tmp` `noexec`, and a rootless Podman 6.2.1 engine over TCP without registry access. A subagent on a cheaper, faster model ran a prepared script with private workspace `HULL_TEST_TMPDIR` and `TMPDIR` directories and one log per command. Its report was checked against the logs. None of these checks used the container engine.
+
+| Check | Result |
+| --- | --- |
+| `HULL_TEST_TMPDIR=<private directory> python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile` | Passed: 62 tests. |
+| Beyond the checklist: `python3 -m unittest tests.test_setup_wrapper`, which imports the copied `tests/test_setup.py` | 16 tests, 1 error: `test_mirror_questionnaire_requires_acknowledgement_and_skips_authentication` stops at its first `AF_UNIX` socket (`EPERM`), before setup runs, so the architecture path it covers is not reached in this session. The other cases passed. |
+| `python3 -I ../hull-core/tools/legacy-names.py .` | Passed. |
+| Reference renderer, `--check --target ../hull-quartz --tag hull-ref-22` | Passed. |
+| `git diff --check` | Passed, on the working tree before the commit. |
+| `bash tests/run-runtime.sh --setup-runtime` | Unavailable: `localhost/hull-quartz:latest` is absent, and the session engine cannot resolve the image registry to build it. |
+| CI-equivalent packaging dry-run at adoption commit `08198e8edb595d35f200935ea88deb742aad4bf6` | Passed (`--source-repository yarilc/hull-quartz`, `--source-revision 08198e8edb595d35f200935ea88deb742aad4bf6`, `SOURCE_DATE_EPOCH=1797984826`, `sha256sum -c SHA256SUMS` OK). `Verified hull-quartz-v1.2.0.tar.gz and hull-quartz-v1.2.0.zip (91 files): identical trees, manifest complete, --hull-version and --hull-help passed`. The temporary archives were removed. |
+| `python3 -I .github/scripts/privacy.py staged` and `check --ref refs/heads/adopt-hull-ref-22` | Passed. |
+
+Follow-up after closure:
+
+- On WSL or the macOS Podman Machine, from `hull-core`, at the next product release: `bash tools/adoption-run.sh ../hull-quartz hull-ref-15 <new reference>` (pending). It runs `--setup-runtime` and the other runner modes in full.
+- Where Unix sockets are available: `test_mirror_questionnaire_requires_acknowledgement_and_skips_authentication` (pending). It confirms the shared fake engine's architecture on `aarch64`.
+- Check hosted CI after the operator pushes the merge.
+
 ## Runtime runner comment placement (2026-12-22)
 
 The lines added by [host-runs-on-wsl-and-macos](#change-host-runs-on-wsl-and-macos-2026-12-22)
