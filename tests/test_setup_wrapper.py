@@ -24,8 +24,7 @@ from test_setup import FAKE_PODMAN_TEMPLATE, install_fake_systemctl, pty_run
 COMMAND = PROFILE.name
 CONFIG_HOME = PROFILE.config_home
 PROVIDER_METHOD = next(iter(PROFILE.auth), 'none')
-FAKE_PODMAN = FAKE_PODMAN_TEMPLATE.replace('@MAINTENANCE@', name('MAINTENANCE')).replace(
-    "'arch':'amd64'", "'arch':os.uname().machine")
+FAKE_PODMAN = FAKE_PODMAN_TEMPLATE.replace('@MAINTENANCE@', name('MAINTENANCE'))
 PTY_EOF = '\x04'
 # The checkout's own setup modules run in a separate process: this test process
 # has already imported the shared modules of the fixture profile.
