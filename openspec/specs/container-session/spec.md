@@ -70,32 +70,6 @@ A handled signal during creation SHALL start shutdown at once. The wrapper SHALL
 - **WHEN** the create client publishes a valid CID while handling TERM during cancellation
 - **THEN** the final reconciliation discovers and removes that ID without starting the session or losing the original interruption status
 
-### Requirement: Optional session lifetime limit
-
-`HULL_QUARTZ_RUN_TIMEOUT` SHALL set the native engine lifetime of the session container in whole seconds. When it is unset, empty or `0`, no lifetime limit SHALL apply. Any other value that is not a positive decimal integer of at most ten digits SHALL fail with status 1 before engine queries. The limit SHALL be independent of the wrapper's interruption and cleanup deadlines.
-
-#### Scenario: Lifetime disabled by default
-
-- **WHEN** `HULL_QUARTZ_RUN_TIMEOUT` is unset
-- **THEN** the session container is created without a lifetime limit
-
-#### Scenario: Lifetime expires
-
-- **WHEN** `HULL_QUARTZ_RUN_TIMEOUT=60` is set and the application is still running after 60 seconds
-- **THEN** the engine stops the session container
-- **AND** the wrapper prints a stderr notice that the session lifetime limit was reached
-- **AND** the wrapper exits with the engine client's status and removes only its owned container
-
-#### Scenario: Session ends before the limit
-
-- **WHEN** the application exits before the limit
-- **THEN** the wrapper propagates the application exit status unchanged and prints no lifetime notice
-
-#### Scenario: Invalid lifetime value
-
-- **WHEN** `HULL_QUARTZ_RUN_TIMEOUT` is negative, fractional or non-numeric
-- **THEN** the wrapper exits with status 1 and names the variable before any engine query or state creation
-
 ### Requirement: Explicit network mode admission
 
 Ordinary Pi and shell launches SHALL use the effective `HULL_QUARTZ_NETWORK`, explicit or from the managed launcher. An unset or empty mode SHALL select `provider`. A provider launch without its protected installation or provider settings SHALL exit with status 1 and a `setup required:` message. The message SHALL name `--hull-setup` and the explicit-mode alternative. The refusal SHALL come before engine queries, state creation or image operations. It SHALL NOT prompt, run setup or start an application. A mirror launch SHALL require a protected installation, a private egress runtime directory and an immutable proxy image setting. Help, setup, `--hull-toolchain`, `--hull-mirror` and `--hull-qualify` keep their own checks.
@@ -127,118 +101,6 @@ Ordinary Pi and shell launches SHALL use the effective `HULL_QUARTZ_NETWORK`, ex
 - **WHEN** an ordinary Pi or shell launch selects `HULL_QUARTZ_NETWORK=mirror` without its protected installation or egress settings
 - **THEN** the wrapper exits with setup guidance before engine queries or state creation
 
-### Requirement: Restricted launches require current local qualification
-Before ordinary offline, mirror or provider execution, the wrapper SHALL validate a protected successful qualification report matching the effective launch inputs and current Linux boot, using the resolved mode including Pi's provider default. A protected managed launch SHALL run the fixed gate if matching evidence is absent. Direct manual launches without evidence SHALL stop with qualification guidance. Per-launch enforcement checks remain mandatory, and unrestricted launches and help skip it.
-
-#### Scenario: Changed environment or artifacts
-- **WHEN** a managed restricted launch has a different eligible boot, engine, code, launcher core or agent part, image, mode, profile, policy or hardening identity
-- **THEN** the bootstrap runs the credential-free gate using the effective identity and starts Pi only after it succeeds
-- **AND** the current report identifies what actually passed
-
-#### Scenario: No matching report for a direct manual launch
-- **WHEN** an operator starts a manually prepared restricted installation with no current report outside the managed bootstrap
-- **THEN** ordinary restricted startup fails before application execution and requests `--hull-qualify`
-- **AND** changing environment variables never suppresses that failure
-
-#### Scenario: Missing prerequisites or unsafe evidence
-- **WHEN** required prepared assets are missing or ineligible, the qualification report path is unsafe, or an existing report for the current identity is invalid
-- **THEN** startup fails before application execution with a diagnostic and no unrestricted fallback
-- **AND** bootstrap does not repair permissions or replace unsafe evidence
-
-#### Scenario: Gate fails during bootstrap
-- **WHEN** a managed restricted launch cannot complete all mandatory gate checks for its effective identity
-- **THEN** startup reports the failed qualification, cleans up owned gate resources, and never starts Pi
-
-#### Scenario: Concurrent launches require the same evidence
-- **WHEN** two managed launches need new reusable evidence for the same identity in the same release
-- **THEN** one runs the gate at a time and the other checks for its successful report before running a gate of its own
-
-#### Scenario: Default mode is qualified as provider
-- **WHEN** `HULL_QUARTZ_NETWORK` is unset and the provider settings are present
-- **THEN** the launcher and every Python helper check or qualify the provider report for the active Pi provider profile
-
-#### Scenario: Matching evidence
-- **WHEN** a trusted complete report matches the effective restricted workflow and all per-launch checks pass
-- **THEN** Pi starts with its existing argument, stdin, terminal and exit-status semantics
-- **AND** a locally qualified combination without release acceptance is visibly identified as not release-measured
-
-#### Scenario: Explicit qualification operation
-- **WHEN** the operator runs `--hull-qualify` without a current report
-- **THEN** only the protected gate fixtures run through normal confinement and resource preparation
-- **AND** no supplied application command or writable fixture can execute through the report-check exception
-
-#### Scenario: No restricted session is requested
-- **WHEN** the operator invokes help, a host management command that starts no session, or an unrestricted session
-- **THEN** startup does not run restricted qualification
-
-#### Scenario: Missing or stale mirror qualification
-- **WHEN** a restricted mirror launch has no current qualified report
-- **THEN** managed bootstrap runs the fixed mirror gate before Pi starts, or a direct manual launch stops and requests explicit qualification
-- **AND** failure leaves the mirror launch blocked
-
-### Requirement: Consistent restricted prerequisite decisions
-Restricted startup and qualification SHALL use the same protected platform eligibility rules and diagnostic categories. Malformed or unavailable engine or platform evidence SHALL fail closed. The rules SHALL keep launch endpoint verification and SHALL NOT reject SELinux or AppArmor merely for being enabled.
-
-#### Scenario: Qualification and startup receive the same evidence
-- **WHEN** qualification and direct restricted startup inspect equivalent host and engine evidence
-- **THEN** they agree on eligibility and identify the same failed prerequisite
-
-### Requirement: Qualification binds agent hardening settings
-The qualification identity of a restricted installation SHALL include agent capability and no-new-privileges settings, selected memory/CPU/process budgets, enforced agent and proxy budgets determined by delegated engine controllers, each process budget enforcement mechanism (cgroup controller, process rlimit, or none), and session lifetime. Different effective settings SHALL require new qualification evidence before Pi executes.
-
-#### Scenario: Budget changed after qualification
-- **WHEN** an installation was qualified with default budgets and the operator launches through the managed command with `HULL_QUARTZ_PIDS_LIMIT=2048`
-- **THEN** the managed bootstrap qualifies the effective 2048-process budget and starts Pi only after qualification succeeds
-
-#### Scenario: Direct manual launch with changed budget
-- **WHEN** an operator starts a direct manual restricted launch outside managed bootstrap with `HULL_QUARTZ_PIDS_LIMIT=2048`
-- **THEN** the qualification check reports mismatched evidence and Pi does not start
-
-#### Scenario: Matching settings
-- **WHEN** the operator qualifies and launches with the same budgets and lifetime
-- **THEN** the qualification check accepts the report
-
-#### Scenario: Controller delegation changed after qualification
-- **WHEN** an installation was qualified while `cpu` was not delegated and the engine later delegates `cpu`
-- **THEN** the previous report does not qualify the new enforcement configuration and startup requires a new successful gate
-
-#### Scenario: Process budget mechanism changed after qualification
-- **WHEN** an installation was qualified with the agent process budget on the process rlimit fallback and the engine later delegates `pids`
-- **THEN** the previous report does not qualify the new enforcement configuration and startup requires a new successful gate
-
-### Requirement: Unenforced budgets are announced
-
-Each launch SHALL print one notice per unenforced agent or proxy budget, naming the budget, its container and the reason: the missing cgroup controller, or a cgroup manager that applies no cgroup limits. A process budget enforced through the process rlimit fallback SHALL get one notice naming the budget, its container and the rlimit mechanism instead. Notices SHALL NOT ask for confirmation. When every budget is enforced by its cgroup controller, no notice SHALL be printed.
-
-#### Scenario: CPU controller missing
-
-- **WHEN** a session starts on an engine delegating only `memory` and `pids`
-- **THEN** stderr shows a notice that the agent CPU budget is not enforced because the `cpu` controller is not delegated to the rootless engine
-- **AND** the session starts without waiting for input
-
-#### Scenario: All controllers delegated
-
-- **WHEN** the engine delegates `cpu`, `memory` and `pids`
-- **THEN** no budget notice is printed
-
-#### Scenario: Engine with the cgroupfs manager
-
-- **WHEN** a session starts on a rootless engine with the `cgroupfs` cgroup manager that reports `cpu`, `memory` and `pids`
-- **THEN** stderr shows notices that the agent memory and CPU budgets are not enforced because the rootless engine uses the `cgroupfs` cgroup manager, which applies no cgroup limits
-- **AND** the process budget notice names the process rlimit fallback, or the reason it was not applied
-
-#### Scenario: Process budget on the rlimit fallback
-
-- **WHEN** a session starts on an engine delegating `cpu` and `memory` but not `pids`, on a host that counts the process rlimit per container
-- **THEN** stderr shows a notice that the agent process budget is enforced through the process rlimit because the `pids` controller is not delegated
-- **AND** the notice states that the limit counts the session user's tasks, threads included
-- **AND** no notice reports the agent process budget as unenforced
-
-#### Scenario: Process rlimit fallback not applied
-
-- **WHEN** a session starts without the `pids` controller on a host where per-container counting is not established
-- **THEN** stderr shows a notice that the agent process budget is not enforced, naming the missing `pids` controller and why the rlimit fallback was not applied
-
 ### Requirement: Name collisions are confirmed by ownership
 When container creation fails without returning an ID and a container with the candidate name exists, the wrapper SHALL treat it as another session's container only when its session ownership label differs from this session's token. A container carrying this session's label SHALL be reconciled and removed as this session's own, never skipped.
 
@@ -264,21 +126,6 @@ When creation is interrupted or fails and no valid ID was published, cleanup SHA
 #### Scenario: Lookup unavailable
 - **WHEN** the label lookup fails or times out
 - **THEN** the wrapper reports that creation is unresolved and that engine inspection is required, without removing any container
-
-### Requirement: Extra variables forwarded by name
-`HULL_QUARTZ_ENV_VARS` SHALL list host variable names, separated by whitespace, to forward into the session by name, never by value. An invalid name SHALL stop the launch before any engine or state operation. Unset or empty variables SHALL NOT be forwarded. Reserved names SHALL be skipped with one notice each.
-
-#### Scenario: Listed variable reaches the session
-- **WHEN** `HULL_QUARTZ_ENV_VARS="GH_TOKEN"` is set and `GH_TOKEN` has a value
-- **THEN** the session receives `GH_TOKEN` by name and the value is absent from engine arguments
-
-#### Scenario: Names reserved by mode
-- **WHEN** the list names a variable the launcher sets, a proxy, CA or Pi optional-traffic setting in a restricted mode, or `OPENAI_API_KEY` in a provider session using the `anthropic-api` profile
-- **THEN** that name is skipped with a notice and the session starts
-
-#### Scenario: Invalid name
-- **WHEN** the list contains a name such as `1BAD`
-- **THEN** the launch stops before any engine query
 
 ### Requirement: Session environment is fixed by the launcher
 
@@ -329,25 +176,166 @@ README, wrapper help and setup guidance SHALL name `--hull-setup` as the first s
 - **WHEN** an operator reads the guidance
 - **THEN** it explains that `HULL_QUARTZ_NETWORK` selects offline, mirror, provider or unrestricted, that builds need `HULL_QUARTZ_MAINTENANCE=1`, and that selecting a mode does not prove restricted readiness
 
-### Requirement: A released name is created once more
-When create fails without publishing a container ID and the engine then reports the name absent, the wrapper SHALL create the same name once more within its bounded attempts. A second such failure for that name SHALL be reported with that attempt's diagnostics and status. A name the engine cannot confirm absent, because the lookup timed out or failed, SHALL NOT be retried. A name whose ownership lookup fails SHALL count as released only when a second existence lookup reports it absent.
+### Requirement: Dedicated container home
 
-#### Scenario: Colliding container removed before the lookup
-- **WHEN** create fails because another session's container holds the name, and that container is removed before the wrapper's existence lookup
-- **THEN** the wrapper creates the same name once more and starts the session, without deleting another container
+Sessions SHALL use `HOME=/hull-home`: a fresh per-session `noexec` guest scratch directory in shared-state and read-only-state modes, or the isolated home with writable isolated state, whose `.npm` and `.cache` come from the project's guest cache. Pi state and the opted-in read-only global skills SHALL be mounted at fixed paths beneath it. The workspace SHALL keep its host absolute path. In shared-state mode, other files below `/hull-home` SHALL NOT survive the session.
 
-#### Scenario: Failure unrelated to the name
-- **WHEN** create fails for the same name twice without publishing an ID, and the name is absent after each failure
-- **THEN** the wrapper has run create exactly twice and reports the second attempt's diagnostics once, with its status
+#### Scenario: Default layout
 
-#### Scenario: Name taken again before the retry
-- **WHEN** the second create of a released name fails and the name now holds another session's container
-- **THEN** the wrapper tries the next numeric name
+- **WHEN** a default session starts
+- **THEN** `HOME` is `/hull-home`, `~/.pi` is at `/hull-home/.pi`, the npm cache is the guest-scratch `/hull-home/.npm`, and neither `/hull-home/.agents` nor `/hull-home/.gitconfig` exists
+- **AND** Pi, npm extension installation and Git work as before, and host state is unchanged apart from Pi's own writes
 
-#### Scenario: Existence lookup fails
-- **WHEN** create fails and the existence lookup times out or exits with an engine error
-- **THEN** the wrapper reports the create failure with its status after one create
+#### Scenario: Opted-in global skills
 
-#### Scenario: Name removed between the lookups
-- **WHEN** create fails, the existence lookup finds the name, its ownership lookup fails, and a second existence lookup reports the name absent
-- **THEN** the wrapper creates the same name once more
+- **WHEN** `HULL_QUARTZ_AGENTS_DIR=1` is set and `~/.agents` exists
+- **THEN** the shared core mounts its physical path at `/hull-home/.agents` with `ro,nosuid,nodev`, and session writes there fail
+
+### Requirement: Provider credentials follow the selected provider
+`HULL_QUARTZ_PROVIDER` SHALL optionally select one provider whose API-key variables a `provider` or `unrestricted` session forwards by name; accepted values SHALL include the 38 supported fixed-host Pi providers, `amazon-bedrock`, `azure`, `google-vertex`, and `none` (the default when unset). Unselected provider variables, `GH_TOKEN`, and `GITHUB_TOKEN` SHALL NOT be forwarded unless listed in `HULL_QUARTZ_ENV_VARS`. Offline and mirror modes SHALL forward no provider variable.
+
+#### Scenario: Profile variable sets
+- **WHEN** a supported `HULL_QUARTZ_PROVIDER` value is selected in `provider` or `unrestricted` mode
+- **THEN** the nonempty variables of that provider's documented set (as listed in `docs/providers.md`) are forwarded by name, with `OPENAI_BASE_URL` and `AZURE_OPENAI_BASE_URL` forwarded only in `unrestricted` mode and `none` forwarding no variable
+
+#### Scenario: Selected provider
+- **WHEN** `HULL_QUARTZ_PROVIDER=anthropic` is set in `provider` or `unrestricted` mode and `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, and `GH_TOKEN` are set on the host
+- **THEN** only `ANTHROPIC_API_KEY` among them reaches the session, by name
+
+#### Scenario: Profile with several variables
+- **WHEN** `HULL_QUARTZ_PROVIDER=amazon-bedrock` is set in `unrestricted` mode and some of its variables are set on the host
+- **THEN** each nonempty variable of that profile reaches the session by name and unset ones are omitted
+
+#### Scenario: No provider selected
+- **WHEN** `HULL_QUARTZ_PROVIDER` is unset or `none`
+- **THEN** no provider variable, `GH_TOKEN`, or `GITHUB_TOKEN` reaches the session, and no notice is printed
+- **AND** credentials stored by Pi's `/login` in `~/.pi/agent/auth.json` remain usable
+
+#### Scenario: Unsupported provider value
+- **WHEN** `HULL_QUARTZ_PROVIDER` is empty, differs in case, or names an unsupported provider
+- **THEN** the wrapper exits with status 1 naming the variable and listing the accepted values, before any engine query or state creation
+
+#### Scenario: Restricted modes omit base-URL overrides and offline/mirror forward nothing
+- **WHEN** `offline` or `mirror` mode runs with `HULL_QUARTZ_PROVIDER=openai` and `OPENAI_API_KEY` set on the host, or `provider` mode runs with `HULL_QUARTZ_PROVIDER=openai` and both `OPENAI_API_KEY` and `OPENAI_BASE_URL` set on the host
+- **THEN** `offline` and `mirror` modes forward no provider variable, and `provider` mode forwards `OPENAI_API_KEY` by name while omitting `OPENAI_BASE_URL`
+
+### Requirement: Exposure controls are documented
+
+Wrapper help, the README, and `docs/providers.md` SHALL document `HULL_QUARTZ_PROVIDER`, `HULL_QUARTZ_ENV_VARS`, and all 38 supported fixed-host Pi providers (35 enabled hosts). The documentation SHALL state how desktop launchers forward provider variables via `native.forwarded_env` and `HULL_QUARTZ_ENV_VARS`. Wrapper help and the README SHALL document the read-only global skills opt-in `HULL_QUARTZ_AGENTS_DIR`. Help SHALL remain free of engine queries and state creation.
+
+#### Scenario: Operator reads wrapper help
+
+- **WHEN** the operator runs `--hull-help`
+- **THEN** the output names `HULL_QUARTZ_PROVIDER` with its accepted values, `HULL_QUARTZ_ENV_VARS`, `HULL_QUARTZ_AGENTS_DIR`, and `docs/providers.md`, and names neither `HULL_QUARTZ_GITCONFIG` nor `HULL_QUARTZ_NPM_CACHE_SIZE`
+- **AND** no engine query or state creation occurs
+
+#### Scenario: Operator reads the provider catalog
+
+- **WHEN** the operator opens `docs/providers.md`
+- **THEN** it lists every provider included in the `pi` profile with its enabled HTTPS:443 host and credential variable(s), and documents why excluded providers (dynamic-host cloud, OAuth/subscription, local servers) are outside the base profile
+
+### Requirement: Pi has no approval layer to bypass
+`HULL_QUARTZ_YOLO` SHALL be a validated boolean (`0`, `1`, `true`, `false`, `yes`, `no`, any case, or empty), checked before engine queries as in the other wrappers. Pi runs its tools without approval prompts, so an enabled value SHALL print one stderr notice in a Pi session that it has no effect, a disabled value SHALL be silent, and neither SHALL change the engine arguments. Shell mode and the qualification probe SHALL ignore the variable. Help, README and `AGENTS.md` SHALL state that the container is the only boundary around Pi's tools.
+
+#### Scenario: YOLO variable set
+- **WHEN** `HULL_QUARTZ_YOLO=1` (or `true` or `YES`) is set for a Pi session
+- **THEN** one notice states that Pi has no tool-approval layer and the setting has no effect, and the engine arguments equal those of the same launch without the variable
+
+#### Scenario: YOLO disabled by the managed launcher
+- **WHEN** a managed launch exports `HULL_QUARTZ_YOLO=0`
+- **THEN** no YOLO notice is printed and the engine arguments are unchanged
+
+#### Scenario: Invalid YOLO value
+- **WHEN** `HULL_QUARTZ_YOLO` is set to another value, such as `2` or `on`
+- **THEN** the wrapper exits with status 1 naming the variable and its accepted values, before engine queries or state creation
+
+#### Scenario: Project-file trust is separate
+- **WHEN** a reader looks up Pi's `--approve` option in the help or README
+- **THEN** it is described as trust in project-local files, not as tool approval or YOLO
+
+### Requirement: Pi tools and extensions under the outer boundary
+
+Pi's interactive TUI, its tools, extensions and skills SHALL run under the guard. Their communication SHALL be limited to own-loopback TCP, pipes and connected socket pairs. A component needing a named Unix socket, a host service or an unapproved endpoint SHALL fail with documented guidance; the guard SHALL NOT be weakened for it. Pi has no tool-approval layer, so guard and proxy are the only enforcement.
+
+#### Scenario: Interactive session in a restricted mode
+
+- **WHEN** the Pi TUI starts in a PTY in offline, mirror or provider mode and quits
+- **THEN** the interface renders and exits cleanly
+
+#### Scenario: Component needs an unavailable transport
+
+- **WHEN** an extension, a runtime package install, or a tool requires a named Unix socket, a host service or an unapproved remote host
+- **THEN** that component fails while the session and its outer restrictions stay unchanged
+- **AND** the README and the validation record name the affected workflows
+
+### Requirement: Unified Pi provider profile
+Provider mode SHALL provide a single base protected profile named `pi` covering the 35 fixed-host HTTPS:443 destinations (38 built-in Pi providers) compatible with `hull-quartz` as confirmed against the pinned Pi release. Wildcards SHALL NOT be used. The complete list of supported providers and enabled hosts SHALL be documented in `docs/providers.md`.
+
+#### Scenario: API profile
+- **WHEN** the `pi` provider profile is selected
+- **THEN** only the 35 approved fixed HTTPS:443 provider hosts recorded in `agent/policies/default.json` are reachable
+- **AND** unapproved domains, update/telemetry hosts, and private or loopback addresses remain denied
+
+#### Scenario: Gateway profile inventory
+- **WHEN** `agent/policies/default.json` is validated
+- **THEN** its `pi` profile lists the exact confirmed HTTPS:443 host inventory, records the pinned Pi version and source date, and matches `agent/profile.json` and `docs/providers.md`
+
+#### Scenario: Profile inventory is dated
+- **WHEN** the `pi` profile is shipped
+- **THEN** the policy records the pinned Pi version, the source documentation date, and the confirmed hosts
+
+#### Scenario: Credential follows the profile
+- **WHEN** a provider session runs with the `pi` profile
+- **THEN** credentials stored by Pi's interactive `/login` in `~/.pi/agent/auth.json`, operator-listed variables in `HULL_QUARTZ_ENV_VARS`, and the variable set selected by `HULL_QUARTZ_PROVIDER` (when set) reach the container by name without exposing values in engine arguments
+- **AND** offline and mirror sessions receive no provider credential from the wrapper
+
+### Requirement: Other upstreams need named profiles
+Subscription and OAuth logins (Claude Pro/Max, ChatGPT, GitHub Copilot and similar), cloud providers, custom base URLs, other gateways and local model servers SHALL need separately named, operator-approved profiles. Writable `~/.pi` settings, models and auth files, available keys and extensions SHALL NOT add hosts.
+
+#### Scenario: Configuration names another upstream
+- **WHEN** `~/.pi` models or settings, or an extension, configure a provider or base URL outside the selected profile
+- **THEN** requests to it are denied and no host is added to the session policy
+
+#### Scenario: Browser-callback login remains unsupported
+- **WHEN** a user starts a Pi login that needs a host browser to reach a callback port in the container
+- **THEN** no port is published and no host-network exception is added
+- **AND** documentation names API keys as the supported method
+
+### Requirement: Image with the common toolset
+
+The image SHALL be built on `docker.io/library/node:24-bookworm-slim` referenced by digest and SHALL provide Pi, the Podman client and the common toolset shared with the other wrappers, without a caller identity. OpenSpec SHALL NOT be installed in the image; it comes from the operator toolchain library. Its entrypoint SHALL run Pi.
+
+#### Scenario: Common toolset
+
+- **WHEN** the recipe is inspected
+- **THEN** it installs `bash`, `bubblewrap`, `bzip2`, `ca-certificates`, `coreutils`, `curl`, `diffutils`, `file`, `findutils`, `gawk`, `git`, `grep`, `jq`, `less`, `nano`, `patch`, `podman`, `procps`, `python3`, `ripgrep`, `sed`, `tar`, `unzip`, `util-linux`, `xz-utils` and `zip`
+
+#### Scenario: Tool inventory in a session
+
+- **WHEN** a session runs as the mapped non-root user
+- **THEN** each listed tool, `pi` and `podman` are available, with or without a session container engine
+- **AND** `openspec` is absent unless an operator toolchain supplies it
+
+### Requirement: Pi session settings from the agent part
+
+The agent part SHALL make every build receive `PI_VERSION` from the first line of the installed `.version`; a launch SHALL stop before any image operation when `.version` is missing or empty. Offline, mirror and provider sessions SHALL receive `PI_OFFLINE=1`, `PI_SKIP_VERSION_CHECK=1` and `PI_TELEMETRY=0` after toolchain and forwarded variables.
+
+#### Scenario: Version from the installation
+
+- **WHEN** a launch builds the image and `.version` holds `0.80.8`
+- **THEN** the build receives `--build-arg PI_VERSION=0.80.8`, and `.version` is one of the hashed build inputs
+
+#### Scenario: Restricted settings win
+
+- **WHEN** a toolchain sets `PI_TELEMETRY=1` or `HULL_QUARTZ_ENV_VARS` lists `PI_OFFLINE` in an offline, mirror or provider session
+- **THEN** the session has `PI_TELEMETRY=0`, `PI_OFFLINE=1` and `PI_SKIP_VERSION_CHECK=1`
+- **AND** the forwarding list skips `PI_OFFLINE` with a notice
+
+### Requirement: Pi session settings win over toolchain variables
+
+The Pi launcher SHALL pass the default toolchain environment before its own session variables, so that the variables it sets itself keep their values even when a toolchain names them outside the protected set. In restricted sessions these include `PI_OFFLINE`, `PI_SKIP_VERSION_CHECK` and `PI_TELEMETRY`.
+
+#### Scenario: Toolchain sets a Pi setting
+
+- **WHEN** a default toolchain's index entry sets `PI_TELEMETRY=1` and a restricted session starts
+- **THEN** the session still has `PI_TELEMETRY=0`, `PI_OFFLINE=1` and `PI_SKIP_VERSION_CHECK=1`

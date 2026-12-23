@@ -2,116 +2,63 @@
 
 ## Purpose
 
-Provide a reproducible Pi runtime image with the common toolset, pinned inputs, an explicit update procedure and a default-deny build context.
+The runtime image provides the command-line tools needed by sessions and commands run inside the container.
 
 ## Requirements
 
-### Requirement: Image with the common toolset
-
-The image SHALL be built on `docker.io/library/node:24-bookworm-slim` referenced by digest and SHALL provide Pi, the Podman client and the common toolset shared with the other wrappers, without a caller identity. OpenSpec SHALL NOT be installed in the image; it comes from the operator toolchain library. Its entrypoint SHALL run Pi.
-
-#### Scenario: Common toolset
-
-- **WHEN** the recipe is inspected
-- **THEN** it installs `bash`, `bubblewrap`, `bzip2`, `ca-certificates`, `coreutils`, `curl`, `diffutils`, `file`, `findutils`, `gawk`, `git`, `grep`, `jq`, `less`, `nano`, `patch`, `podman`, `procps`, `python3`, `ripgrep`, `sed`, `tar`, `unzip`, `util-linux`, `xz-utils` and `zip`
-
-#### Scenario: Tool inventory in a session
-
-- **WHEN** a session runs as the mapped non-root user
-- **THEN** each listed tool, `pi` and `podman` are available, with or without a session container engine
-- **AND** `openspec` is absent unless an operator toolchain supplies it
-
 ### Requirement: Runtime image inputs are pinned
-
-The recipe SHALL install the exact Pi version recorded in `.version` from the npm registry and SHALL NOT install OpenSpec or any other npm package. It SHALL reference the base image by digest. No floating tag, `latest` specifier, version range or remote install script SHALL select an image input. Sessions SHALL NOT change installed versions.
+The image recipe SHALL install no OpenSpec CLI and SHALL reference the base image by registry digest, using the same pinned base as the other wrappers, so that default toolchains verified on that base stay shared across the family. Any agent CLI or npm package it installs SHALL come from pinned inputs. No floating tag, `latest` specifier or version range SHALL select an image input.
 
 #### Scenario: Build uses recorded versions
-
-- **WHEN** the image is built with `--hull-build`
-- **THEN** `pi --version` reports exactly the recorded version
-- **AND** `openspec` and `bun` are not installed by the recipe
+- **WHEN** the image is built under explicit maintenance authorization
+- **THEN** the base layer comes from the recorded digest
+- **AND** `openspec` is not on the image's `PATH` and every npm package or agent CLI it installs comes from pinned inputs
 
 #### Scenario: Unpinned input is rejected by tests
-
-- **WHEN** the recipe uses a base without digest, an npm package without an exact version or with `@latest`, an OpenSpec install or version argument, a remote install script piped to a shell, or misses a toolset package
+- **WHEN** the recipe references the base image without a digest, or installs an unpinned npm package
 - **THEN** the credential-free unit suite fails
 
-### Requirement: Version updates follow explicit maintenance
-
-Documentation SHALL describe the update procedure:
-
-- record the new Pi version in `.version` or the new base digest in the recipe;
-- rebuild explicitly with `--hull-build`;
-- rerun the credential-free and real-engine checks;
-- record the tested versions with the date in the validation record.
-
-OpenSpec updates belong to the `openspec-toolchain` kit, not to the image recipe.
-
-#### Scenario: Maintainer updates Pi
-
-- **WHEN** a maintainer follows the documented procedure to move to a new Pi release
-- **THEN** the procedure requires the recorded version, an explicit rebuild, a rerun of the checks and a dated validation entry
-
-### Requirement: Default-deny build context
-
-The effective Podman build context MUST allow only the root `Containerfile`, `.containerignore` and `.version`, plus `network/relay.py`, `network/mux.py` and `network/revisions.py`, which the image copies to `/opt/hull-egress/`. The image SHALL NOT contain the guard. Unknown files, nested lookalikes, repository metadata, local state and credentials MUST be excluded.
-
-#### Scenario: Probe context contents
-
-- **WHEN** a disposable build context includes unknown root files, nested recipe names and synthetic credentials
-- **THEN** a build that copies the whole context sees only the six allowed files
-
-#### Scenario: Runtime relay imports its tagged revision
-
-- **WHEN** the built runtime image loads the relay modules under `/opt/hull-egress/`
-- **THEN** the mux resolves its local revision import from the image
-
 ### Requirement: Pinned CLI matches the tested policy version
-The Pi version recorded in `.version` SHALL equal the CLI version recorded in the protected network policy's tested metadata. A version change SHALL update both in the same change and record the tested version in the validation record.
+When the runtime image pins an agent CLI, its recorded version SHALL equal the CLI version recorded in the protected network policy's tested metadata. A version change SHALL update both in the same change and record the tested version in the validation record.
 
-#### Scenario: Versions diverge
-- **WHEN** the pinned Pi version differs from the policy's tested CLI field
-- **THEN** the credential-free unit suite fails and names both versions
+#### Scenario: Pinned CLI and policy agree
+- **WHEN** the runtime image pins an agent CLI version and the protected policy's `tested.cli` records that version
+- **THEN** the credential-free consistency check passes
+
+#### Scenario: Pinned CLI and policy disagree
+- **WHEN** the image recipe's pinned CLI version differs from the protected policy's `tested.cli`
+- **THEN** the credential-free consistency check fails naming both values
 
 ### Requirement: Restricted sessions use an immutable runtime image identity
-
 Offline, mirror and provider launches SHALL resolve the selected runtime image to its immutable image ID before preparation and SHALL create the agent container from that ID. An unresolvable or malformed identity SHALL stop startup. Unrestricted launches MAY keep using the image name.
 
 #### Scenario: Image tag moves during a launch
-
 - **WHEN** the selected tag is rebuilt after a restricted launch has resolved its identity
 - **THEN** the session and its qualification check use the resolved ID, not the moved tag
 
 #### Scenario: Identity cannot be resolved
-
 - **WHEN** image inspection fails or returns a malformed ID in a restricted mode
 - **THEN** startup fails before agent execution
 
 ### Requirement: Proxy image acquisition requires maintenance and a digest
-
-Mirror and provider modes SHALL use the immutable egress proxy image named by `HULL_QUARTZ_EGRESS_IMAGE`. An absent proxy image SHALL be pulled only with exact `HULL_QUARTZ_MAINTENANCE=1` and only when the reference is pinned by digest. Otherwise startup SHALL fail with maintenance guidance before agent execution.
+Mirror and provider modes SHALL use the immutable egress proxy image named by `HULL_QUARTZ_EGRESS_IMAGE`. An absent proxy image SHALL be pulled only with exact `HULL_QUARTZ_MAINTENANCE=1` and only when the image reference is pinned by digest. Otherwise startup SHALL fail with maintenance guidance before the application executes.
 
 #### Scenario: Proxy image absent without authorization
-
 - **WHEN** the proxy image is absent and maintenance is not authorized or the reference has no digest
 - **THEN** startup fails without pulling and names the required operator action
 
 ### Requirement: Image package sources use verified HTTPS
-
 The runtime image recipe SHALL fetch Debian packages only from `https://` sources, with TLS peer verification enabled for every fetch. The build SHALL NOT require outbound port 80 and SHALL NOT fall back to plain HTTP. The built image SHALL keep HTTPS Debian sources.
 
 #### Scenario: Host blocks outbound port 80
-
-- **WHEN** the runtime image is built under maintenance authorization on a host where outbound TCP 80 is blocked and HTTPS to the Debian, npm and container registries is reachable
-- **THEN** the build completes and the image reports the recorded Pi version
+- **WHEN** the runtime image is built under maintenance authorization on a host where outbound TCP 80 is blocked and HTTPS to the Debian and container registries is reachable
+- **THEN** the build completes
 
 #### Scenario: Built image keeps HTTPS sources
-
 - **WHEN** a user inspects the Debian source configuration inside a container started from the runtime image
 - **THEN** every Debian source URI uses `https://`
 
 #### Scenario: Insecure transport is rejected by tests
-
 - **WHEN** the recipe uses a plain-HTTP Debian source or disables apt TLS peer or host verification
 - **THEN** the credential-free unit suite fails and names the violation
 
@@ -135,36 +82,69 @@ Before Debian `ca-certificates` is installed, the recipe SHALL verify HTTPS pack
 - **WHEN** a user searches a container started from an image built with host CA trust enabled
 - **THEN** neither the bootstrap bundle nor the build secret is present in the image
 
-### Requirement: Image working directory needs no engine creation
-The runtime image SHALL either declare no `WORKDIR` or declare one that an earlier build step creates in an image layer, so that a container started without `--workdir` never makes the engine create or chown a working directory at start.
-
-#### Scenario: Recipe without a working directory
-- **WHEN** a qualification gate container starts from the runtime image without `--workdir`
-- **THEN** it uses `/` and the engine performs no working-directory creation or ownership change
-
-#### Scenario: Recipe regression is rejected by tests
-- **WHEN** the recipe declares a `WORKDIR` that no earlier build step creates
-- **THEN** the credential-free unit suite fails
-
 ### Requirement: Separate runtime and session engine images
-
-Pi's runtime image (`localhost/hull-quartz:latest`, built from `Containerfile`) and its session container engine image (`localhost/hull-quartz-engine:latest`, built from `launcher/engine/Containerfile` by guided setup) SHALL remain separate images with distinct inputs and lifecycles. Runtime builds (`--hull-build`) SHALL remain independent of the session engine image.
+The runtime image and the session container engine image SHALL remain separate images with distinct inputs and lifecycles. The engine image name SHALL derive from the profile's `images.agent` with the `-engine` suffix, and setup SHALL prepare it without modifying the runtime image. Runtime builds SHALL remain independent of the session engine image. A missing engine image SHALL stop an engine-required launch with setup guidance or the engine opt-out.
 
 #### Scenario: Derived engine image name
+- **WHEN** guided setup prepares the session container engine for a profile
+- **THEN** setup builds and records the profile's engine image without modifying its agent image
 
-- **WHEN** guided setup prepares the session container engine for Pi's profile (`images.agent = localhost/hull-quartz`)
-- **THEN** setup builds and records `localhost/hull-quartz-engine:latest` without modifying `localhost/hull-quartz:latest`
+#### Scenario: Required engine image is missing
+- **WHEN** a session starts without the engine opt-out and the engine image is missing
+- **THEN** the launch stops with guidance to rerun setup or set the engine opt-out, before the application starts
 
-### Requirement: OpenSpec comes from the operator toolchain
+### Requirement: A terminal editor is available in the runtime image
+The runtime image SHALL provide the `nano` terminal editor through the `nano` command.
 
-The image SHALL contain no OpenSpec CLI, and a session SHALL gain `openspec` only from the read-only operator toolchain library. Its configuration SHALL persist as declared toolchain state, never in the host's `~/.config/openspec` shared directory.
+#### Scenario: Invoke nano
+- **WHEN** a user runs `nano --version` in a container started from the runtime image
+- **THEN** nano reports its version and exits successfully
 
-#### Scenario: Image without OpenSpec
+### Requirement: Bubblewrap is available in the runtime image
+The runtime image SHALL provide Bubblewrap through the `bwrap` command.
 
-- **WHEN** the image pin suite or a real-engine inventory check inspects the runtime image
-- **THEN** no `openspec` command or package marker is found
+#### Scenario: Invoke Bubblewrap
+- **WHEN** a user runs `bwrap --version` in a container started from the runtime image
+- **THEN** Bubblewrap reports its version and exits successfully
 
-#### Scenario: Toolchain supplies OpenSpec in a session
+### Requirement: Pinned input updates follow explicit maintenance
+Documentation SHALL describe the update procedure:
+- change the recorded versions or base digest;
+- rebuild with exact `HULL_QUARTZ_MAINTENANCE=1`;
+- rerun setup or qualification;
+- record the outcome in the validation record.
 
-- **WHEN** the operator adds the `openspec-toolchain` recipe and starts a session
-- **THEN** `openspec` is available from `/toolchains` and its declared state directories persist between sessions
+Runtime sessions SHALL NOT update the pinned inputs.
+
+#### Scenario: Maintainer updates a pinned input
+- **WHEN** a maintainer follows the documented procedure to move to a new base digest
+- **THEN** the procedure requires maintenance authorization for the build, a dated validation entry and requalification of restricted installations
+
+### Requirement: Python 3 is available in the runtime image
+The runtime image SHALL provide the Python 3 interpreter through the `python3` command.
+
+#### Scenario: Invoke Python 3
+- **WHEN** a user runs `python3 --version` in a container started from the runtime image
+- **THEN** the Python 3 interpreter reports its version and exits successfully
+
+### Requirement: The image working directory exists in a layer
+Every `WORKDIR` in the runtime image recipe SHALL name a directory that an earlier build step creates, so that the engine never creates or changes the ownership of the working directory when a container starts.
+
+#### Scenario: Session on a host with a domain UID
+- **WHEN** a container starts from the runtime image as a caller whose UID cannot be used for an engine-side chown under `--userns=keep-id`
+- **THEN** it does not fail on the image working directory
+
+#### Scenario: Missing directory is rejected by tests
+- **WHEN** the recipe declares a `WORKDIR` that no earlier build step creates
+- **THEN** the credential-free unit suite fails naming the directory
+
+### Requirement: The runtime image sets the default editor
+The runtime image SHALL set the `EDITOR` and `VISUAL` environment variables to `nano`, so commands that open an editor use it without further configuration.
+
+#### Scenario: Editor variables inside the container
+- **WHEN** a user runs `echo "$EDITOR" "$VISUAL"` in a container started from the runtime image
+- **THEN** both values are `nano`
+
+#### Scenario: Host editor is not forwarded
+- **WHEN** the host sets `EDITOR` to an editor that the runtime image does not provide
+- **THEN** the container still sets `EDITOR` and `VISUAL` to `nano`
