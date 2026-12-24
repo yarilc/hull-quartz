@@ -75,6 +75,24 @@ together. No persistent-state migration is needed.
   `netlog` and rerun `test_cli_credentials_and_optional_controls_both_state_modes`
   on a host that permits the full mode.
 
+### Hosted CI after the push (2026-12-24)
+
+The user pushed `main` at the archive commit `076c413`
+(`076c4135883ec0fccc69046c4047f31fd7916467`) of this change. On 2026-12-24,
+`git ls-remote` over HTTPS showed the published `main` equal to the local one,
+and `main` as the only published branch on the remote. Through the public
+GitHub API, `actions/workflows/ci.yml/runs?head_sha=<commit>` and
+`actions/runs/<id>/jobs` show the `CI` run
+[`51604936486`](https://github.com/yarilc/hull-quartz/actions/runs/51604936486)
+(`push` event). It passed on attempt 1: its `verify` job completed with success
+at 2026-12-24T14:36:53Z, with all 12 steps passed and none skipped, including
+the privacy check, static checks, ShellCheck, PSScriptAnalyzer and PowerShell
+shim tests, `Host unit tests` and `Release packaging dry-run`.
+
+This resolves the push and hosted CI follow-up above. At the user's request,
+the merged local branch `fix-quartz-fd-warning` was deleted after the run
+passed.
+
 ## Spec alignment with the reference (2026-12-23)
 
 **Change:** `align-wrapper-specs` in `hull-core`.
