@@ -97,19 +97,11 @@ Provider mode SHALL provide a single base protected profile named `pi` covering 
 - **AND** offline and mirror sessions receive no provider credential from the wrapper
 
 ### Requirement: Image with the common toolset
+The image SHALL provide the `pi` agent CLI without a caller identity.
 
-The image SHALL be built on `docker.io/library/node:24-bookworm-slim` referenced by digest and SHALL provide Pi, the Podman client and the common toolset shared with the other wrappers, without a caller identity. OpenSpec SHALL NOT be installed in the image; it comes from the operator toolchain library. Its entrypoint SHALL run Pi.
-
-#### Scenario: Common toolset
-
-- **WHEN** the recipe is inspected
-- **THEN** it installs `bash`, `bubblewrap`, `bzip2`, `ca-certificates`, `coreutils`, `curl`, `diffutils`, `file`, `findutils`, `gawk`, `git`, `grep`, `jq`, `less`, `nano`, `patch`, `podman`, `procps`, `python3`, `ripgrep`, `sed`, `tar`, `unzip`, `util-linux`, `xz-utils` and `zip`
-
-#### Scenario: Tool inventory in a session
-
+#### Scenario: Pi availability in a session
 - **WHEN** a session runs as the mapped non-root user
-- **THEN** each listed tool, `pi` and `podman` are available, with or without a session container engine
-- **AND** `openspec` is absent unless an operator toolchain supplies it
+- **THEN** `pi` is available, with or without a session container engine
 
 ### Requirement: Pi session settings from the agent part
 The agent part SHALL make every build receive `PI_VERSION` from the first line of the installed `.version`; a launch SHALL stop before any image operation when `.version` is missing or empty. Offline, mirror and provider sessions SHALL receive `PI_OFFLINE=1`, `PI_SKIP_VERSION_CHECK=1` and `PI_TELEMETRY=0`.
@@ -122,9 +114,9 @@ The agent part SHALL make every build receive `PI_VERSION` from the first line o
 - **WHEN** an offline, mirror or provider Pi session starts
 - **THEN** it has `PI_OFFLINE=1`, `PI_SKIP_VERSION_CHECK=1` and `PI_TELEMETRY=0`
 
-### Requirement: Runtime image entrypoint and home
-The runtime image SHALL use `pi` as its entrypoint with `HOME=/hull-home` and `HULL_QUARTZ_CONFIG_DIR=/hull-home/.pi`, and `/workspace` as the working directory. Its home SHALL be created in a layer and contain no baked-in credentials.
+### Requirement: Runtime image entrypoint
+The runtime image SHALL use `pi` as its entrypoint.
 
-#### Scenario: Image entrypoint and home
+#### Scenario: Image entrypoint
 - **WHEN** a container starts from the runtime image
-- **THEN** its entrypoint is `pi`, `HOME` is `/hull-home`, and `HULL_QUARTZ_CONFIG_DIR` is `/hull-home/.pi`
+- **THEN** its entrypoint is `pi`
