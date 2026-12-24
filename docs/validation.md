@@ -33,6 +33,28 @@
 
 No runner mode covers these specification and document changes.
 
+### Fixes after verification (2026-12-24)
+
+**Housekeeping.** Branch `align-wrapper-specs-fixes` from `main`. Product specs take the reference texts of group 10: "Transparent invocation and terminal handling", the renamed "Runtime modes with a profile default", and the seven requirements added to `container-launcher`, `network-egress` and `shared-launcher` ("Approval bypass preference validation", "Launch verification boundaries are documented", "Workspace-index container names", "Owned container identity evidence", "Interrupted creation reconciliation", "Agent session settings win over toolchain variables" and "Other provider upstreams need named profiles").
+
+**Own-capability decisions.**
+- **Removed restatements:** `container-session` "Atomic bounded name reservation" (`container-launcher/Owned container lifecycle`, `A released name is created once more`, `Workspace-index container names`); "Input and exit-code transparency" (`Transparent invocation and terminal handling`, `Owned container lifecycle`, `Bounded session shutdown`); "First-signal bounded attached shutdown" (`Bounded session shutdown`, `Signals reach the session once`); "Explicit network mode admission" (`network-egress/Runtime modes with a profile default`, `container-launcher/Missing offline installation directs to setup`); "Name collisions are confirmed by ownership" (`Owned container lifecycle`); "Session environment is fixed by the launcher" (`Transparent invocation and terminal handling`, `Extra variables forwarded by name`); "Session name and init process" (`Owned container lifecycle`); "Read-only engine queries are bounded" (`Verified launch engine`); "First-user setup guidance" (`First-user setup and migration guidance`); "Dedicated container home" (`persistent-state/Shared state by default`, `Explicit isolated application home`, `Read-only state`, `storage-classes/Project- and state-scoped agent-writable guest cache`, `Centralized read-only global skills opt-in`, `container-isolation/Ephemeral constrained temporary storage`).
+- **Removed shared-behavior copies now in the reference:** "Private owned container identity" (`Owned container identity evidence`); "Interrupted creation has finite reconciliation" and "Interrupted creation is recovered by ownership label" (`Interrupted creation reconciliation`); "Other upstreams need named profiles" (`Other provider upstreams need named profiles`); "Pi session settings win over toolchain variables" (`Agent session settings win over toolchain variables`).
+- **Split:** "Exposure controls are documented" keeps Pi's provider, extra-variable, opt-in and catalog documentation and desktop forwarding; side-effect-free help and provider-host documentation are in `container-launcher/Side effect free wrapper help` and `network-egress/Provider access for remote inference`. "Pi has no approval layer to bypass" keeps Pi's no-approval-layer notice, unchanged engine arguments and documentation rule; boolean validation, shell/probe exclusion and the boundary are in `container-launcher/Approval bypass preference validation` and `container-isolation/Shell options do not weaken the network boundary`. "Pi session settings from the agent part" keeps `.version`/`PI_VERSION` and `PI_OFFLINE`/`PI_SKIP_VERSION_CHECK`/`PI_TELEMETRY`; precedence and forwarded-variable protection are in `shared-launcher/Agent session settings win over toolchain variables` and `container-launcher/Extra variables forwarded by name`.
+- **Agent rules kept:** "Provider credentials follow the selected provider", "Pi tools and extensions under the outer boundary", "Unified Pi provider profile" and "Image with the common toolset".
+- **Entrypoint requirement added:** "Runtime image entrypoint and home" states the `pi` entrypoint, `/hull-home` and `HULL_QUARTZ_CONFIG_DIR=/hull-home/.pi` from `Containerfile` and the profile.
+
+**Exception reasons edited.** `container-launcher` "Offline is the default runtime mode" names "Runtime modes with a profile default". `runtime-image` "The runtime image starts Bash" names `container-session` "Runtime image entrypoint and home".
+
+**Checks.**
+- `python3 -I tools/propagate.py ../hull-quartz hull-ref-22 HEAD` from `hull-core`: `requirement work: 2`, both `range` (`session-container-engine` "Nested containers have no default task limit" and "Nested engine defaults and PID-namespace-safe reconciliation", both missing).
+- `openspec validate --specs`: 23 passed, 0 failed.
+- `git diff --check`, `python3 -I ../hull-core/tools/legacy-names.py .` and the title search outside archive and validation record: passed.
+- `python3 -I .github/scripts/privacy.py check --ref refs/heads/align-wrapper-specs-fixes`: passed.
+- Own-capability check: no restatement remains; each split states only the agent's part; an own requirement states the `pi` entrypoint of `Containerfile`.
+
+No runner mode covers these specification and document changes.
+
 ## Real-account checks (2026-12-23)
 
 The operator reported that they tested every version of `hull-quartz` pushed
