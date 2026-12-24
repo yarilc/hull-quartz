@@ -1,6 +1,7 @@
 """Opt-in production-wrapper network acceptance with synthetic state."""
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import select
@@ -23,6 +24,13 @@ import engine  # noqa: E402
 import qualification_records as records  # noqa: E402
 IMAGE = os.environ.get('HULL_QUARTZ_IMAGE', 'localhost/hull-quartz:latest')
 ENGINE_IMAGE = os.environ.get('HULL_QUARTZ_ENGINE_IMAGE', 'localhost/hull-quartz-engine:latest')
+ANSI_ESCAPE = re.compile(rb'\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])')
+MISSING_FD = 'fd not found'
+
+
+def strip_ansi(data):
+    """Remove ANSI escape sequences before searching captured terminal output."""
+    return ANSI_ESCAPE.sub(b'', data)
 # The guard pair is taken from the class's guard build.
 GUARD_FILES = tuple('network/bin/' + name for name in (records.GUARD, records.GUARD + '.sha256'))
 
@@ -444,3 +452,5 @@ sys.exit(37)
                 self.assertEqual(proc.returncode, 0, error.decode() + output.decode(errors='replace')[-2000:])
                 self.assertIn('network mode=offline', error.decode())
                 self.assertGreater(len(output), 1000)
+                self.assertNotIn(MISSING_FD, strip_ansi(error).decode(errors='replace'))
+                self.assertNotIn(MISSING_FD, strip_ansi(output).decode(errors='replace'))

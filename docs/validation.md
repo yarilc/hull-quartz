@@ -1,5 +1,80 @@
 # Validation evidence
 
+## Change: `fix-quartz-fd-warning` (2026-12-24)
+
+**Recipe and image.** `Containerfile` adds `fd-find` to the alphabetized apt
+package list in the existing verified-HTTPS step and creates
+`/usr/local/bin/fd` as a non-forced symbolic link to `/usr/bin/fdfind`.
+`localhost/hull-quartz:latest` was built with `podman build --format docker`,
+`PI_VERSION=1.10.0` from `.version`, the `build-ca` secret and the launcher's
+`build-inputs-hash` label `a906e5c5b66cca00f95e81e2704acb498530330471406123b5bc878c2959d295`:
+image `bc4b4a4175a2e6e4bed73044898c78788b6a5e1ca999f2bfc40d04836d3007f4`,
+`linux/arm64`; the image label equals the launcher's hash.
+`localhost/hull-quartz-guard-toolchain:development` was built from
+`network/guard-build.Containerfile` on the pinned Alpine base:
+image `7aa170a769c43c9308087b3799b3323daef655e81cb43d726932ebc6e6e7463b`.
+
+**Session.** Linux `aarch64`, kernel `7.2.11-300.fc45.aarch64`, Python 3.11.2,
+workspace on `virtiofs`, rootless Podman 6.2.1 server with client 4.3.1
+(`cgroupfs`) over TCP. The session network was unrestricted: HTTPS probes
+reached `registry-1.docker.io`, `example.com`, `deb.debian.org`,
+`registry.npmjs.org` and `quay.io`; the scratch session log records this. The
+session engine lacks `newuidmap` and `newgidmap`, so a nested session engine
+cannot start. Runner modes used a scratch copy of `tests/run-runtime.sh` with
+`--user 1000:1000`, the engine's `/run/user/1000/podman/podman.sock` and the
+checkout's absolute root, because the session UID 501 cannot write the
+engine-owned test volume and reaches the engine over TCP. The runner image
+was built from `tests/Containerfile.runner` on each run.
+
+| Check | Result |
+| --- | --- |
+| `python3 -B -m unittest -v tests.test_image_pins` | Passed: 9 tests. |
+| `python3 -B -m py_compile tests/test_runtime.py tests/test_network_runtime.py` | Passed. |
+| `python3 -B -m unittest tests.test_image_pins tests.test_reference_copy tests.test_alignment tests.test_agent_profile` | Passed: 71 tests. |
+| `python3 -I ../hull-core/tools/legacy-names.py .` | Passed. |
+| hadolint over `Containerfile` with `.hadolint.yaml` | Passed. |
+| `bash tests/run-runtime.sh -k test_home_layout_tools_and_isolated_state` | Passed: 1 test (5.018 s). `fd`, `fd --version` and workspace lookup ran as the mapped non-root user under the read-only root filesystem. |
+| Remaining default-mode selections that fit two containers (14 cases) | Passed: 14 tests (25.479 s), none skipped. |
+| `bash tests/run-runtime.sh --network -k test_pi_tui_starts_and_quits_under_the_guard` | Passed: 1 test (36.070 s); both state modes, no missing-`fd` diagnostic in stderr or ANSI-stripped terminal output, existing assertions kept. |
+| `bash tests/run-runtime.sh --network -k test_cli_credentials_and_optional_controls_both_state_modes` | Failed, not caused by this change: all credential-forwarding, `PI_OFFLINE=1` and protected-setting subchecks passed in both state modes, then the test's final `self.assertFalse(list(self.runtime.iterdir()))` failed because the launcher retains provider traffic logs in `<runtime>/netlog/` (pre-existing wrapper test expectation). Provider sessions use three concurrent containers (runner, proxy and agent), above the session's two-container limit; not counted as a pass. |
+| `bash tests/run-runtime.sh --wrapper` | Passed: 16 tests (34.455 s), none skipped. |
+| Reference renderer (`hull-ref-22` clone, `python3 -I tools/render_docs.py --target ../hull-quartz --tag hull-ref-22 --check`) | Passed. The render changed only the new `fd` sentence in `README.md`; `docs/security.md` and the other rendered guides stayed unchanged. |
+| `openspec validate fix-quartz-fd-warning --strict` | Passed. |
+| `git diff --check` | Passed. |
+| markdownlint container over `README.md`, `CHANGELOG.md`, `docs/validation.md`, `agent/readme-notes.md` and the change Markdown | Failed with the same 24 pre-existing findings in 3 files as `main`; the change's Markdown and the change artifacts add none. |
+
+**Unavailable in the session.**
+
+- `SessionEngineTests` (6 cases): unavailable because the session lacks
+  `newuidmap` and `newgidmap`, so its container engine cannot start.
+- Four `RuntimeTests` cases that need a third container at once:
+  `test_concurrent_reservation_with_stopped_container`,
+  `test_process_rlimit_counts_per_container`,
+  `test_containerized_caller_and_leftover_delegation_refusal` and
+  `test_toolchain_library_sources_environment_and_read_only_mount`.
+- Other `NetworkRuntime` provider cases need a proxy container beside the
+  agent and runner (three containers); only the two selected `--network`
+  cases above were attempted.
+
+**Maintenance.** Existing installations must rebuild with
+`HULL_QUARTZ_MAINTENANCE=1 ./hull-quartz.sh --hull-build` and rerun
+`./hull-quartz.sh --hull-setup` (or the normal qualification flow) so that
+the protected installation and the new immutable image are qualified
+together. No persistent-state migration is needed.
+
+**Pending follow-up.**
+
+- The user pushes `hull-quartz` `main`; then check hosted CI on the exact
+  commit.
+- Run the applicable WSL and macOS Podman Machine runtime and network modes
+  during the next product release's host runs, including `SessionEngineTests`
+  and the full `--network` mode; refresh a managed Windows installation to
+  confirm warning-free provider startup; record the outcomes in the relevant
+  validation record.
+- Update the pre-existing wrapper test cleanup assertion for retained
+  `netlog` and rerun `test_cli_credentials_and_optional_controls_both_state_modes`
+  on a host that permits the full mode.
+
 ## Spec alignment with the reference (2026-12-23)
 
 **Change:** `align-wrapper-specs` in `hull-core`.

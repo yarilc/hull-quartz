@@ -51,6 +51,7 @@ RUN --mount=type=secret,id=build-ca,required=false \
         coreutils \
         curl \
         diffutils \
+        fd-find \
         file \
         findutils \
         gawk \
@@ -70,6 +71,7 @@ RUN --mount=type=secret,id=build-ca,required=false \
         util-linux \
         xz-utils \
         zip \
+    && ln -s /usr/bin/fdfind /usr/local/bin/fd \
     && rm -f /tmp/apt-bootstrap-ca.pem \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*

@@ -3,7 +3,8 @@
 Pi runs tools without approval prompts. `HULL_QUARTZ_YOLO` is accepted for
 compatibility and has no effect on tool approval. Project trust controls
 whether Pi loads project resources. Use `--approve` for one run or `/trust`
-in Pi to save the decision.
+in Pi to save the decision. The runtime image provides `fd` from Debian
+`fd-find`, so Pi needs no download in restricted sessions.
 
 Provider and unrestricted sessions can forward one provider's API-key variables
 by name with `HULL_QUARTZ_PROVIDER` (default `none`; `OPENAI_BASE_URL` and
