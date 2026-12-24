@@ -114,6 +114,17 @@ The agent part SHALL make every build receive `PI_VERSION` from the first line o
 - **WHEN** an offline, mirror or provider Pi session starts
 - **THEN** it has `PI_OFFLINE=1`, `PI_SKIP_VERSION_CHECK=1` and `PI_TELEMETRY=0`
 
+### Requirement: Pi finds fd in the image
+The runtime image SHALL install the Debian package `fd-find` and provide its command as `fd` on `PATH`, so that Pi finds `fd` without a download in every network mode.
+
+#### Scenario: fd in a session
+- **WHEN** a session runs `fd --version` as the mapped non-root user
+- **THEN** `fd` reports its version and exits with status 0
+
+#### Scenario: Offline Pi startup
+- **WHEN** the Pi TUI starts in an offline session, which sets `PI_OFFLINE=1`
+- **THEN** Pi prints no diagnostic that `fd` is missing
+
 ### Requirement: Runtime image entrypoint
 The runtime image SHALL use `pi` as its entrypoint.
 

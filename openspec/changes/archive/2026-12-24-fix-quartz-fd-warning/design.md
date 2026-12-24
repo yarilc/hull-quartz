@@ -6,7 +6,7 @@ See `proposal.md` for motivation and `specs/container-session/spec.md` for the b
 
 `Containerfile` uses the digest-pinned Debian Bookworm slim base and installs the common tools through one verified-HTTPS `apt-get install --no-install-recommends` step. Image changes require explicit maintenance authorization. Sessions run with a read-only root filesystem as the mapped non-root user, and restricted modes deliberately receive `PI_OFFLINE=1` after all forwarded environment settings.
 
-Debian's `fd-find` package provides `/usr/bin/fdfind`, while Pi searches for the command name `fd`. The current recipe installs neither the package nor that command-name mapping. No Quartz source configures a fallback or suppresses Pi's warning.
+Debian's `fd-find` package provides `/usr/bin/fdfind`. The pinned Pi looks for `fd`, then `fdfind`, on `PATH`, so the package alone would end the warning; the command name `fd` serves shells and other tools. The current recipe installs neither the package nor that command name. No Quartz source configures a fallback or suppresses Pi's warning.
 
 Three project contracts shape the plan:
 
