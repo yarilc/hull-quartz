@@ -1,5 +1,42 @@
 # Validation evidence
 
+## Change: `fix-wrapper-netlog-runtime-cleanup` (2026-12-24)
+
+**Cause.** Since `hull-ref-13`, a provider session keeps its traffic log under
+`<runtime>/netlog/<project key>/` after shutdown. The stale cleanup assertion in
+this wrapper listed `self.runtime.iterdir()` directly, so it failed even when
+session cleanup was correct (design D1, D2). This change adds `hull-core`'s
+unchanged `NetworkRuntime.sessions()` helper right after `assert_success()` and
+uses `list(self.sessions())` at the affected site.
+
+**Edited sites.** `NetworkRuntime.sessions()` was added. `list(self.runtime.iterdir())`
+became `list(self.sessions())` in
+`NetworkRuntime.test_cli_credentials_and_optional_controls_both_state_modes`
+(line 380 at base). The assertion method and message are unchanged. Fix commit:
+`c9c283b` on `fix-wrapper-netlog-runtime-cleanup`.
+
+**Session.** Linux `aarch64`, kernel `7.2.11-300.fc45.aarch64`, host Python
+3.11.2, workspace on `virtiofs`, rootless Podman server 6.2.1 with client 4.3.1
+(`cgroupfs`) over TCP (`CONTAINER_HOST=tcp://127.0.0.1:2375`).
+
+| Check | Result |
+| --- | --- |
+| Source check, base control (`3979ef8`) | Passed: 1 `self.runtime.iterdir()` call outside `sessions()` in `test_cli_credentials_and_optional_controls_both_state_modes`; 0 inside, 0 `self.sessions()` calls. |
+| Source check, branch | Passed: 0 calls outside `sessions()`, 1 inside; 1 `self.sessions()` call in the same method; `ast.dump()` parity with `hull-core` `9c7fb93` is `True`; `git grep -nF "runtime.iterdir()"` prints one line, inside `sessions()`. |
+| Synthetic `sessions()` check (D4) | Passed: 6 cases (empty runtime; only `netlog/<64 hex>/`; `netlog` plus `session.abcdef123456`; only `netlog-old`; two fresh calls equal; control sees `netlog`). Before the edit it failed naming the missing `sessions` attribute. |
+| Compilation, host | Passed: five edited files compiled in memory with `compile(source, path, 'exec')`; `COMPILE_OK 5`. |
+| Compilation, Python 3.9 | Passed: `COMPILE_OK 5` in cached Rocky Linux 9 image `459155a169a0` (Python 3.9.25), `--network=none --read-only`, files mounted read-only. |
+| Host unit modules | Passed: `tests.test_reference_copy`, `tests.test_alignment`, `tests.test_agent_profile` ran 62 tests, OK. |
+| `tests.test_network_runtime` on host | Passed: 7 tests, OK (skipped=6); `test_checkout_installation_holds_every_qualified_file` passed and every `NetworkRuntime` case was skipped with `requires real rootless engine`. |
+| Hygiene | Passed: `python3 -I ../hull-core/tools/legacy-names.py .`, `git diff --check 3979ef8 HEAD`, and `python3 -I .github/scripts/privacy.py check --ref refs/heads/fix-wrapper-netlog-runtime-cleanup`. |
+
+**Unavailable in the session.** `test_cli_credentials_and_optional_controls_both_state_modes`
+was not run: it needs three containers at once (runner, proxy and agent) and the
+wrapper's runtime, proxy and guard toolchain images, which the session engine
+lacks (design D6). Its full `bash tests/run-runtime.sh --network` run stays
+pending through `tools/adoption-run.sh` on WSL or the macOS Podman Machine at
+the next product release.
+
 ## Change: `fix-quartz-fd-warning` (2026-12-24)
 
 **Recipe and image.** `Containerfile` adds `fd-find` to the alphabetized apt
@@ -73,7 +110,8 @@ together. No persistent-state migration is needed.
   validation record.
 - Update the pre-existing wrapper test cleanup assertion for retained
   `netlog` and rerun `test_cli_credentials_and_optional_controls_both_state_modes`
-  on a host that permits the full mode.
+  on a host that permits the full mode. `fix-wrapper-netlog-runtime-cleanup`
+  updated the assertion; the rerun stays pending.
 
 ### Hosted CI after the push (2026-12-24)
 
