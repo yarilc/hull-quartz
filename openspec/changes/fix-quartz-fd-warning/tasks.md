@@ -33,8 +33,8 @@ Session scratch goes under `.scratch/fix-quartz-fd-warning/` in the workspace ro
 - [x] 3.3 Run `git diff --check` and `openspec validate fix-quartz-fd-warning --strict`. Run the repository's markdownlint container over `README.md`, `CHANGELOG.md`, `docs/validation.md`, `agent/readme-notes.md` and the change artifacts. If the lint image is unavailable in the session, record it as unavailable. Review the final diff. Verify that:
   - all available checks pass;
   - no shared file, product spec, `openspec/reference-exceptions.json` entry, network policy or pinned CLI file changed.
-- [ ] 3.4 Commit with the co-author trailer. Run `python3 -I .github/scripts/privacy.py check --ref refs/heads/fix-quartz-fd-warning`. Merge the branch into `main` with `--no-ff`, using `Merge fix-quartz-fd-warning`. In a `hull-core` commit, update the `hull-quartz` line of the shared memory's `status.md` and its `Updated:` lines. Verify that the privacy check passes for `main` too, and that `git status` is clean in both repositories.
-- [ ] 3.5 Check the contents of `.scratch/fix-quartz-fd-warning/`, then remove it. Verify that the directory no longer exists.
+- [x] 3.4 Commit with the co-author trailer. Run `python3 -I .github/scripts/privacy.py check --ref refs/heads/fix-quartz-fd-warning`. Merge the branch into `main` with `--no-ff`, using `Merge fix-quartz-fd-warning`. In a `hull-core` commit, update the `hull-quartz` line of the shared memory's `status.md` and its `Updated:` lines. Verify that the privacy check passes for `main` too, and that `git status` is clean in both repositories.
+- [x] 3.5 Check the contents of `.scratch/fix-quartz-fd-warning/`, then remove it. Verify that the directory no longer exists.
 
 ## Follow-up after closure
 
