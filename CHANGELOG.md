@@ -64,6 +64,9 @@ for the wrapper script (distinct from the Pi Coding Agent version in `.version`)
 
 ### Fixed
 
+- **`fd` in Pi restricted sessions.** The runtime image supplies `fd` from
+  Debian `fd-find`, so restricted Pi sessions no longer warn that it is
+  missing.
 - **Session engine in the setup guide.** `docs/setup.md` and `SECURITY.md`
   state that every session runs the container engine unless
   `HULL_QUARTZ_ENGINE=0`, and that sessions on an image store not yet rebuilt

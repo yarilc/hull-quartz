@@ -15,8 +15,10 @@ PACKAGES = ('@earendil-works/pi-coding-agent',)
 OPENSPEC = ('@fission-ai/openspec', 'OPENSPEC_VERSION', 'openspec --version')
 PI_SPEC = '"@earendil-works/pi-coding-agent@${PI_VERSION}"'
 TOOLSET = ('bash', 'bubblewrap', 'bzip2', 'ca-certificates', 'coreutils', 'curl', 'diffutils',
-           'file', 'findutils', 'gawk', 'git', 'grep', 'jq', 'less', 'nano', 'patch', 'podman',
-           'procps', 'python3', 'ripgrep', 'sed', 'tar', 'unzip', 'util-linux', 'xz-utils', 'zip')
+           'fd-find', 'file', 'findutils', 'gawk', 'git', 'grep', 'jq', 'less', 'nano', 'patch',
+           'podman', 'procps', 'python3', 'ripgrep', 'sed', 'tar', 'unzip', 'util-linux', 'xz-utils',
+           'zip')
+FD_LINK = 'ln -s /usr/bin/fdfind /usr/local/bin/fd'
 VERSION = re.compile(r'\d+\.\d+\.\d+')
 
 
@@ -70,11 +72,14 @@ def violations(recipe):
             found.append('OpenSpec is not an image input: ' + name)
     if re.search(r'curl[^\n]*\|\s*(ba)?sh', recipe):
         found.append('remote install script is piped to a shell')
-    apt = re.search(r'apt-get\b[^&]*?\binstall\b[^&]*', recipe.replace('\\\n', ' '))
+    text = recipe.replace('\\\n', ' ')
+    apt = re.search(r'apt-get\b[^&]*?\binstall\b[^&]*', text)
     listed = set(apt[0].split()) if apt else set()
     for tool in TOOLSET:
         if tool not in listed:
             found.append('toolset package is missing: ' + tool)
+    if not re.search(r'(?<![\w/-])' + re.escape(FD_LINK) + r'(?=\s|$)', text):
+        found.append('fd command link is missing: ' + FD_LINK)
     return found
 
 
@@ -183,6 +188,9 @@ class ImagePinTests(unittest.TestCase):
             'openspec version argument': self.recipe.replace('\nARG PI_VERSION\n',
                                                              '\nARG PI_VERSION\nARG OPENSPEC_VERSION=2.3.0\n', 1),
             'missing toolset package': self.recipe.replace('        nano \\\n', ''),
+            'missing fd-find package': self.recipe.replace('        fd-find \\\n', ''),
+            'missing fd link': self.recipe.replace('    && ' + FD_LINK + ' \\\n', ''),
+            'forced fd link': self.recipe.replace('ln -s /usr/bin/fdfind', 'ln -sf /usr/bin/fdfind'),
         }
         for name, recipe in cases.items():
             with self.subTest(name=name):

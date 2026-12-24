@@ -362,14 +362,18 @@ NODE
         self.assert_success(self.pipe_shell('test ! -e ../sibling/.git\n'))
 
     def test_home_layout_tools_and_isolated_state(self):
+        (self.project / 'fd-workspace-fixture.txt').write_text('fd fixture\n')
         result = self.piped('''set -e
 test "$HOME" = /hull-home
 test -d /hull-home/.pi && test ! -e /hull-home/.agents && test ! -e /hull-home/.gitconfig
 grep -q ' /hull-home ' /proc/mounts
 if grep -q ' /hull-home tmpfs ' /proc/mounts; then exit 4; fi
-for tool in pi podman bash bwrap bzip2 curl diff file find gawk git grep jq less nano patch ps python3 rg sed tar unzip xz zip; do
+for tool in pi podman bash bwrap bzip2 curl diff fd file find gawk git grep jq less nano patch ps python3 rg sed tar unzip xz zip; do
     command -v "$tool" >/dev/null || { echo "MISSING $tool"; exit 3; }
 done
+fd --version
+found=$(fd --type f '^fd-workspace-fixture\.txt$' .)
+test "${found#./}" = fd-workspace-fixture.txt
 # OpenSpec is an operator toolchain, never part of the image.
 if command -v openspec >/dev/null; then
     echo "Unexpected tool in the image: openspec" >&2
