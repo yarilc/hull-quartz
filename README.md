@@ -155,4 +155,4 @@ scratch home, or in the project's guest cache in isolated mode. The host
 
 **Contracts & maintainers:** [Setup reference](docs/setup.md) · [Network contract](docs/network-contract.md) · [Validation record](docs/validation.md)
 
-Shared components and user guides adopted from `hull-core` `hull-ref-22`.
+Shared components and user guides adopted from `hull-core` `hull-ref-23`.

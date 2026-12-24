@@ -1,5 +1,47 @@
 # Validation evidence
 
+## Adoption of `hull-ref-23`: 2026-12-24
+
+**Adopted.** `hull-core` tag `hull-ref-23`, commit `b9ec8a27b70bf455a633b19f6da928484fff8e1b`, from `hull-ref-22`. The [reference validation](https://github.com/yarilc/hull-core/blob/b9ec8a27b70bf455a633b19f6da928484fff8e1b/docs/validation.md#tag-hull-ref-23-2026-12-24) holds the reference's checks. The adoption checklist used map SHA-256 `cb047a9eefdcef2cdc775d60e9a3c0f0b225b730ad78e720bc8b85a438baa66b`.
+
+`tools/propagate.py --apply` modified seven shared files — `launcher/engine/containers.conf`, `tests/fake_podman.py`, `tests/test_alignment.py`, `tests/test_engine.py`, `tests/test_guard.py`, `tests/test_launcher.py`, `tests/windows/shim_tests.ps1` — and added `tests/common_runtime_cases.py`, `tests/engine_runtime_cases.py`, `tests/spec_alignment.py` and `tests/systemd-sample.{aarch64,x86_64}.Containerfile`. It re-rendered `README.md`, `docs/security.md` and `docs/toolchains.md`, moved the `tests/test_reference_copy.py` manifest and the tag and commit references in `AGENTS.md`, `CONTRIBUTING.md`, `README.md`, `docs/setup.md` and `docs/network-contract.md`, and wrote `openspec/reference-requirements.json` for `hull-ref-23`.
+
+**Review audit.** All 13 `review:` lines were checked and are references in prose or fixture code, not hand-written lists of `tests/` files: `AGENTS.md:54`; `CONTRIBUTING.md:58,59`; `agent/launcher.sh:2`; `docs/network-contract.md:35,36,37,38,186`; `tests/test_network_runtime.py:271`; `tests/test_setup_wrapper.py:7`; `tests/test_wrapper.py:4,23`. No review line needed an edit.
+
+**Wrapper edits.**
+
+- `tests/test_runtime.py`: removed the wrapper's own `SessionEngineTests`, the helpers/Alpine sample pins/systemd sample helpers used only by it, and every `RuntimeTests` case marked `dropped` for `hull-quartz` in `docs/launcher-test-map.md#runtime-cases` (16 cases: `test_nonterminal_input_exit_status_and_pty`, `test_pseudo_terminals_and_device_masks`, `test_concurrent_reservation_with_stopped_container`, `test_signal_delivery_owned_cleanup_and_stubborn_process`, `test_identity_storage_hardening_and_ephemeral_lifetime`, `test_gitconfig_is_never_mounted_and_skills_are_an_opt_in`, `test_private_state_and_readonly_mode`, `test_native_lifetime_timeout`, `test_effective_hardening_and_budgets`, `test_process_limit_enforced`, `test_process_rlimit_counts_per_container`, `test_sensitive_home_refused`, `test_containerized_caller_and_leftover_delegation_refusal`, `test_declared_runtime_limits_and_owned_id`, `test_toolchain_library_sources_environment_and_read_only_mount`, `test_toolchain_library_can_be_omitted`). Kept the two `kept` cases `test_native_pi_help_version_npm_git_and_no_bun` and `test_build_context_excludes_sensitive_and_unknown_inputs`, and the image part of the split case `test_home_layout_tools_and_isolated_state`: the full tool list (`pi podman bash bwrap bzip2 curl diff fd file find gawk git grep jq less nano patch ps python3 rg sed tar unzip xz zip`), `fd --version`, `fd --type f '^fd-workspace-fixture\.txt$' .`, and `openspec` absence; the shared `/hull-home` tmpfs/ephemeral/isolated-state/`.npm` assertions were dropped as covered by `CommonRuntimeTests`. Added the two shared imports on their own lines:
+  `from engine_runtime_cases import SessionEngineTests` and
+  `from common_runtime_cases import CommonRuntimeTests`.
+- `tests/run-runtime.sh`: already forwarded both `HULL_TEST_ENGINE_SAMPLE` and `HULL_TEST_SYSTEMD_SAMPLE`; no edit needed (`migration_notes()` returned `[]`).
+- `CHANGELOG.md`: added the `hull-ref-23` adoption bullet under `### Changed`, keeping the existing `hull-ref-21` note and all existing entries including **`fd` in Pi restricted sessions**, and the two `hull-ref-23` Fixed entries: **Nested task limits** and **Image tools in the security guide**.
+
+**Specs.** By rule D4 of `define-two-cycle-process`, `align-nested-task-limit` was transcribed into `openspec/specs/session-container-engine/spec.md` with no wrapper OpenSpec change: added the two verbatim requirements `Nested engine defaults and PID-namespace-safe reconciliation` (2 scenarios) and `Nested containers have no default task limit` (3 scenarios). `tests.test_alignment` reports no spec departures and no stale exceptions against `openspec/reference-requirements.json`.
+
+**Session.** Linux `aarch64`, kernel `7.2.11-300.fc45.aarch64`, host Python 3.11.2, workspace on `virtiofs`, rootless Podman server 6.2.1 with client 4.3.1 over TCP (`CONTAINER_HOST=tcp://127.0.0.1:2375`), without registry access. Subagents on a cheaper, faster model ran prepared scripts with short private `TMPDIR` and `HULL_TEST_TMPDIR` directories under the scratch directory; reports were checked against the logs.
+
+| Check | Result |
+| --- | --- |
+| Post-edit migration and requirement check | `migration_notes()` returned `[]`; `tests.test_alignment` passed with the spec alignment check green (included in the checklist run below). |
+| `HULL_TEST_TMPDIR=<private directory> python3 -B -m unittest -v tests.test_reference_copy tests.test_alignment tests.test_agent_profile tests.test_image_pins` | Passed: 96 tests, OK. |
+| Beyond the checklist: `python3 -B -m unittest -v tests.test_setup_wrapper tests.test_release_packaging` | Passed: 46 tests, OK. |
+| Isolated runtime discovery: `python3 -I -m unittest discover -s tests -p test_runtime.py` | Passed: 38 tests skipped (25 `CommonRuntimeTests`, 10 `SessionEngineTests`, 3 `RuntimeTests`). |
+| `openspec validate --specs` | Passed: 23 specs, 0 failed. |
+| Reference renderer: `python3 -I ../hull-core/tools/render_docs.py --check --target . --tag hull-ref-23` | Passed. |
+| `python3 -I ../hull-core/tools/legacy-names.py .` | Passed. |
+| `bash -n tests/run-runtime.sh` | Passed. |
+| Compilation, host and Python 3.9 | `COMPILE_OK` on host `python3 -I` and in cached Rocky Linux 9 image `459155a169a0` with `--interactive --network=none --read-only` for `tests/test_runtime.py`. |
+| Runtime and engine modes | Unavailable: `localhost/hull-quartz:latest`, `localhost/hull-quartz-engine:latest`, `localhost/hull-quartz-guard-toolchain:development` and `quay.io/podman/stable` are absent from the session engine (`podman image exists` exit 1), which has no registry access, and the session cannot start a nested engine (`newuidmap`). `--qualification`, `--wrapper`, the default mode and `--network` are pending host runs. |
+| CI-equivalent packaging dry-run at Commit 1 `2652561e57836634ed2c5d9ee69c1baac626ec1e` | Passed with `--source-repository yarilc/hull-quartz`, `--source-revision 2652561e57836634ed2c5d9ee69c1baac626ec1e`, `SOURCE_DATE_EPOCH=1798146391`. `sha256sum -c SHA256SUMS`: both archives OK. `--verify-archives`: `Verified hull-quartz-v1.2.0.tar.gz and hull-quartz-v1.2.0.zip (91 files): identical trees, manifest complete, --hull-version and --hull-help passed`. Temporary archives were removed. |
+| `git diff --check main HEAD` | Passed. |
+| `python3 -I .github/scripts/privacy.py check --ref refs/heads/adopt-hull-ref-23` | Passed. |
+
+Follow-up after closure:
+
+- On WSL or the macOS Podman Machine, from `hull-core`, at the next product release: `bash tools/adoption-run.sh ../hull-quartz hull-ref-15 <new reference>` (pending). It runs the runner modes in full, including the modes unavailable here.
+- On a Windows host, from `hull-core`: `.\tools\windows-validate.ps1 -Checkout <the Windows checkout>`, on Windows PowerShell 5.1 (pending).
+- Check hosted CI after the operator pushes the merge.
+
 ## Change: `fix-wrapper-netlog-runtime-cleanup` (2026-12-24)
 
 **Cause.** Since `hull-ref-13`, a provider session keeps its traffic log under
